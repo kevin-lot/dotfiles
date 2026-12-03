@@ -20,22 +20,29 @@ The domains and their checks are in [references/domains.md](references/domains.m
 - When a test or a fact shows that a finding is wrong or smaller, correct its severity at once.
   Tell the user.
 - Look at the facts (settings, modes, versions, documentation) before you write about them.
+- Download or install a tool only after the yes of the user.
+- Severity: `critical`, `high`, `medium`, `low` or `info`. Status of a finding: `fixed`,
+  `not fixed`, `not confirmed`, or `not proven by a test` (a fact confirms it).
 
 ## Phase 1: the plan
 
 1. Read the CLAUDE.md, the README, and the build and CI files. Find the language, the type of
    program (CLI, daemon, web, library, mobile) and how it is installed.
-2. Make a map of the inputs: all that comes from outside the program. Search for network
+2. Look for the audit reports of the other projects of the user (for example
+   `docs/security-audit.md` in the sibling directories). Their findings and fixes are checks
+   for this project: compare.
+3. Make a map of the inputs: all that comes from outside the program. Search for network
    clients and servers, IPC (D-Bus, sockets, local HTTP), files that it reads, the environment,
    the command line, the commands that it runs, SQL, deserialisation, CI triggers and secrets.
    Give the file and the line of each one.
-3. Write the threat model:
+4. Write the threat model:
    - the assets: secrets, user data and its integrity, the machine, the users of the releases;
    - the attackers, the most probable first.
-4. Select the domains of references/domains.md that apply. Put them in the order of risk.
+5. Select the domains of references/domains.md that apply. Put them in the order of risk.
    For each domain, list the checks for this code.
-5. Give the plan to the user: the threat model, the domains in order, the method, the tools,
-   and the contents of a report. Stop. Wait for the yes or the changes of the user.
+6. Give the plan to the user: the threat model, the domains in order, the method, the tools,
+   and the contents of a report. Ask if the report goes into a file of the project
+   (`docs/security-audit.md`). Stop. Wait for the yes or the changes of the user.
 
 ## Phase 2: one domain at a time
 
@@ -46,11 +53,13 @@ Do these steps for each domain, in the order of the plan.
    it must fail. If the test shows that the defect is not real or is smaller, say so.
    - A test that can hang must have a time limit.
    - When a test cannot show the defect (a setting, a CI path), give the facts that confirm it.
-3. Report the domain:
-   - each finding: its severity, the scenario (who, how, effect), the proof, the fix that you
-     propose;
-   - what is safe, and why;
-   - the notes of low value.
+3. Report the domain, in the conversation and in the report file when the user wants one. Use
+   these parts:
+   - **Checked and safe**: each check, and why it is safe. Give the measures (time, size,
+     number of files).
+   - **Findings**: for each, the place (file and line), the severity and the status, the
+     scenario (who, how, effect), the proof, the fix that you propose.
+   - **Not covered**: what you did not check, and why.
 
    Stop. Ask the user which fixes to apply.
 4. Apply the fixes that the user accepts. Make one commit per fix, with:
@@ -60,9 +69,10 @@ Do these steps for each domain, in the order of the plan.
    - a message that tells what was wrong, its effect, and what changed.
 5. For a fix that is a setting (a protection, a secret, a permission), give the commands to the
    user. Run them only after the yes of the user.
-6. Push only when the user asks. Then go to the next domain.
+6. Add the fixes to the report file: the commit of each fix. Push only when the user asks. Then
+   go to the next domain.
 
 ## End
 
 Give a table of the results: each domain, its fixes (commits) and its notes. List what is not
-done, and what only the user can do.
+done, and what only the user can do. In the report file, write them in a part **Left**.
