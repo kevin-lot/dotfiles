@@ -1,4 +1,4 @@
-# AGENTS.md
+# Dotfiles: notes for Claude
 
 Personal config, symlinked into `~/.config` by `install.sh`.
 
