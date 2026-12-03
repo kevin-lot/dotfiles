@@ -9,6 +9,8 @@ if [[ "${OS}" == "linux" ]]; then
 fi
 
 ln -sf ~/.dotfiles/config/btop ~/.config/.
+mkdir --parents ~/.claude/skills
+ln --force --no-dereference --symbolic ~/.dotfiles/config/claude/skills/security-audit ~/.claude/skills/security-audit
 ln -sf ~/.dotfiles/config/claude/statusline.sh ~/.claude/statusline.sh
 ln -sf ~/.dotfiles/config/fontconfig ~/.config/.
 ln -sf ~/.dotfiles/config/lazygit ~/.config/.
