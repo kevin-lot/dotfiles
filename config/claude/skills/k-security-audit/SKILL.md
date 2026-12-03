@@ -1,6 +1,6 @@
 ---
-name: security-audit
-description: Security and robustness audit of a project, in two phases. First a plan (attack surface, threat model, domains in order of risk) that the user approves. Then each domain in turn, with a failing test that proves each finding, a report, and one commit per fix. Use when the user asks for a security audit, a search for vulnerabilities or race conditions, a threat model, or /security-audit.
+name: k-security-audit
+description: Security and robustness audit of a project, in two phases. First a plan (attack surface, threat model, domains in order of risk) that the user approves. Then each domain in turn, with a failing test that proves each finding, a report, and one commit per fix. Use when the user asks for a security audit, a search for vulnerabilities or race conditions, a threat model, or /k-security-audit.
 ---
 
 # Security audit
