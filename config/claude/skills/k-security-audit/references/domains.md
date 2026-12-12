@@ -26,6 +26,16 @@ Data that other people control: shared files, names, metadata, server answers.
 - Parsers (XML, JSON, tags, binary formats): external entities (XXE), entity expansion
   ("billion laughs"), very deep nesting. Give the parser hundreds of random and cut files.
   Measure the time, not only the crashes.
+- Regexes on data from outside: nested or repeated groups (`(a+)+`, `(\s*x)*`) take exponential time; a lazy
+  `[\s\S]*?` that searches again from each start takes quadratic time on a long input that does not match (many
+  `<a `, many blank lines). On the JVM, a long alternation or group repeated on a long line overflows the stack. Test
+  each regex with about 50 000 hostile characters and a time limit; fix with possessive quantifiers, character classes
+  that cannot overlap, and an end at `\z` for an unclosed block.
+- Names used as paths: a dependency name, a package coordinate or a module name from a manifest
+  (`"../../x": "1"` in `package.json`, `..` in a Maven coordinate) becomes a path outside its root. Accept only the
+  syntax of a real name.
+- Sizes before allocation: an image or a diagram made from data (`width * height`), a count of items (slices,
+  steps, nodes). Check the product before you allocate.
 - Display: markup in HTML, notifications or GUI labels; escape sequences in a terminal.
 - URLs from the data: which schemes reach a player, an image loader or another program
   (`file:`, `data:`, `javascript:`, custom schemes)? Keep `http` and `https` only, when that is
@@ -45,6 +55,9 @@ Data that other people control: shared files, names, metadata, server answers.
 - Storage: keyring or a file with mode `0600`, atomic write, no symbolic link followed.
 - Leaks: logs, error messages (URLs with a token or a query), status APIs, debug output,
   process arguments, environment.
+- The output of a child tool that goes into a log: tools quote the addresses as written, with
+  `https://user:token@host` (cargo, git, npm). Replace the user and password before the log, on the whole text,
+  before you cut it to a length.
 - Test and debug hooks: are they out of the release build? Check the binary with `strings`.
 
 ## 5. Files and permissions
@@ -53,6 +66,12 @@ Data that other people control: shared files, names, metadata, server answers.
   directories that exist already closed too?
 - Temporary files: a name that others can guess, a symbolic link followed, the mode set after
   the write.
+  A fixed name in the shared temporary folder (`/tmp/<app>-x`) also lets another user make it first (a file in place
+  of a folder): the feature stops. Keep the data in memory, or use a private temporary folder.
+- Reads without a size limit: a manifest or a config of a project that is 1 GB, a device file (`/dev/zero`). Read with
+  a limit (for example 8 MB).
+- Writes into files that are not the user's own: a rename or a refactoring that follows a reference into a library, a
+  vendored folder, a virtual environment or `node_modules`, which are often writable.
 - Mounts and shared directories: `allow_other`, `setuid`, `dev`.
 
 ## 6. Network
@@ -93,6 +112,16 @@ Data that other people control: shared files, names, metadata, server answers.
   Can they read text from outside (prompt injection)? Which tools do they have?
 - Packages: install scripts, file modes, `setuid`. Handling of the signing key.
 - Audit of the dependency advisories in the CI.
+- The commit of each pinned action is the commit of the tag in its comment (dereference an annotated tag). See
+  references/ci-hardening.md.
+- The build tool: the wrapper jar is the official one; the distribution has a checksum (`distributionSha256Sum`).
+- Tool versions are full versions with checksums (`mise.lock`).
+- Lock files for every ecosystem (Gradle has none by default), so that an advisory scanner can read them.
+- The update channel of the releases (an update feed, `latest/download/…`): who can publish, can a published release
+  change (immutable releases), are the release tags and the default branch protected (rulesets), who has write
+  access. The artifact signed or not, and what a client checks.
+- The licenses of imported code in the shipped artifact (MIT and Apache 2.0 ask for them; `NOTICE`): look into the
+  artifact (`unzip -Z1`), not into the repository.
 
 ## 9. Robustness
 
@@ -100,10 +129,65 @@ Data that other people control: shared files, names, metadata, server answers.
   language: indexing, slicing, arithmetic overflow, `unwrap`.
 - What happens after a panic in a worker: a caller that hangs, a lost thread?
 - Memory without a limit. Recursion without a limit.
+- A parser on data from outside: exponential time on nested input (a grammar with backtracking on `{{{{…`), stack
+  overflow on deep or long input. Give it hostile inputs with a time limit.
 - Slow peers that keep all the workers busy.
 - Isolation of errors: can one bad item stop the work on the other items (a refresh queue, a
   loop)? Which types of errors does the handler really catch (in Dart, an `Error` is not an
   `Exception`)?
+
+## 10. Code that runs when a project or a file opens
+
+For editors, IDE plugins, language servers, linters, build tools: programs that open projects that other people
+wrote.
+
+- Which programs does the tool run on open: an interpreter of the project (`.venv/bin/python`), a tool that a project
+  file names (`.cargo/config.toml` `rustc` and `rustc-wrapper`, `rust-toolchain.toml`, a Gradle wrapper, `.npmrc`,
+  git `core.fsmonitor`, `.envrc`)? Do they run before the user trusts the project (the trust dialog of the IDE)?
+- Does a value of the project (a path, an argument) reach the command line of a tool?
+- Does the tool fetch from the network on open (a git dependency, a registry)? This is the normal job of a trusted
+  build, not of an untrusted one.
+
+## 11. Renderers and previews
+
+HTML, Markdown, SVG, images, diagrams that a program shows.
+
+- Remote loads: images, CSS `background-image`, `<table background>`, `<input type=image>`, frames, fonts. Some
+  renderers (Swing `JEditorPane`) load them at once, on the UI thread, with no time limit: a tracking request and a
+  frozen UI.
+- Tags that make objects: `<object classid=…>`, `<applet>`, `<embed>` (Swing makes any Java component that a class
+  name gives). Tags that break the layout (`<frameset>` with no rows).
+- Keep raw HTML to an allowlist of tags, attributes and schemes (as GitHub does); escape the rest.
+- Links: which schemes reach the operating system (`smb:`, `vscode:`, custom handlers)? Keep `http`, `https`,
+  `mailto`; open `file:` in the program itself.
+- Generated images: a size limit before the allocation; no file in a shared folder.
+
+## 12. Logs
+
+- What goes into the log of the program, which users attach to bug reports: the output of child tools (addresses
+  with credentials), file contents, environment variables, tokens in URLs.
+- Events at a high rate (each key, each request) at the `info` level: the log rotates and loses the lines that a bug
+  report needs. Use `debug`.
+- The messages of the exceptions that the program throws (the platform logs them).
+
+## 13. Input handling in a UI
+
+- A global key or event handler (a dispatcher that runs before the keymap): does it check that the focus is on the
+  exact component, not anywhere inside a panel that also holds a search field or another text field?
+- Does it send a fixed sequence only, never data from a project or a setting?
+
+## 14. Secrets in the history
+
+- Search every commit of every branch and tag (`git log --all --patch`), with a regex for the known token formats
+  (AWS, GitHub, Slack, OpenAI, Anthropic, Google, private keys, JWT, `scheme://user:password@`,
+  `password|secret|token|api_key = …`). Print the kind, the file, the commit, the first characters and the length,
+  never the value. Then gitleaks: `gitleaks git --log-opts=--all --redact=100`.
+- Classify each match: code (`token: Token`), templates, fake test values, real secrets.
+- The fixtures that look like secrets (`.env` of a test project): check that they hold no secret, and that the
+  project says that they are fixtures.
+- `.gitignore`: rules for `.env`, `.env.*`, `*.key`, `*.p12`, `*.pem`, `.npmrc`, `local.properties`, so that a
+  `git add --all` of an agent does not commit a secret.
+- Absolute paths of the author's machine in old files: the user name of the machine, not a secret.
 
 ## Tools by language
 
@@ -118,3 +202,8 @@ example `mise.toml`).
 - Dart and Flutter, or more than one ecosystem: `osv-scanner` on the lock files.
 - GitHub Actions: `actionlint`, `zizmor`, the repository settings through `gh api`.
 - Shell: `shellcheck`.
+- Secrets in the history: `gitleaks` (`--redact`), and a regex with masked output.
+- Lock files of any ecosystem: `osv-scanner scan source --recursive` (see references/ci-hardening.md for Gradle).
+- A tool that is not in the project: run it once, `mise exec <tool>@<version> -- <tool> …`. Do not change the global
+  config of the user.
+- In zsh, `$var` is not split into words (`set -- $var` gives one word): use `${=var}`, or run the loop in bash.
