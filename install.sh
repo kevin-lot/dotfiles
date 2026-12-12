@@ -9,10 +9,12 @@ if [[ "${OS}" == "linux" ]]; then
 fi
 
 ln -sf ~/.dotfiles/config/btop ~/.config/.
-mkdir --parents ~/.claude/skills
-ln --force --no-dereference --symbolic ~/.dotfiles/config/claude/skills/k-security-audit ~/.claude/skills/k-security-audit
+# Short options: macOS has no long ones.
+mkdir -p ~/.claude/skills
+ln -sfn ~/.dotfiles/config/claude/skills/k-security-audit ~/.claude/skills/k-security-audit
 ln -sf ~/.dotfiles/config/claude/statusline.sh ~/.claude/statusline.sh
 ln -sf ~/.dotfiles/config/fontconfig ~/.config/.
+ln -sf ~/.dotfiles/config/git ~/.config/.
 ln -sf ~/.dotfiles/config/lazygit ~/.config/.
 ln -sf ~/.dotfiles/config/lsd ~/.config/.
 ln -sf ~/.dotfiles/config/micro ~/.config/.

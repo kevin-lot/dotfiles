@@ -1,0 +1,35 @@
+# Git runs this hook after `git worktree add`: the new worktree gets the local files of the main
+# folder. It replaces no file, and it fails if a copy fails. To stop it in one project:
+# git config hook.worktree.enabled false
+#
+# - It does nothing after a clone, or after a change of branch (the old commit is not only zeros).
+# - The copy of target/ (Rust) shares its data with the original: almost no more disk space.
+#   btrfs does this with --reflink, and APFS with -c. With -c, cp can make a full copy on another
+#   disk with no error: the hook compares the disks first.
+[hook "worktree"]
+	event = post-checkout
+	command = "prepare_worktree() ( \
+		set -o errexit -o nounset; \
+		case \"$1\" in *[!0]*) exit 0 ;; esac; \
+		common=$(git rev-parse --path-format=absolute --git-common-dir); \
+		if [ \"$(git rev-parse --path-format=absolute --git-dir)\" = \"$common\" ]; then exit 0; fi; \
+		main=$(dirname \"$common\"); \
+		\
+		if [ -f \"$main/mise.local.toml\" ] && [ ! -e mise.local.toml ]; then \
+			cp \"$main/mise.local.toml\" mise.local.toml; \
+		fi; \
+		\
+		if [ ! -f Cargo.toml ] || [ ! -d \"$main/target\" ] || [ -e target ]; then exit 0; fi; \
+		copy_target() { cp --archive --reflink=always \"$main/target\" target; }; \
+		if [ \"$(uname -s)\" = Darwin ]; then \
+			copy_target() { \
+				[ \"$(/usr/bin/stat -f %d \"$main/target\")\" = \"$(/usr/bin/stat -f %d .)\" ] \
+					&& /bin/cp -cpR \"$main/target\" target; \
+			}; \
+		fi; \
+		if ! copy_target 2>/dev/null; then \
+			rm -rf target; \
+			echo 'worktree hook: target/ is not copied. Create the worktree on the disk of the project.' >&2; \
+			exit 1; \
+		fi; \
+	); prepare_worktree"
