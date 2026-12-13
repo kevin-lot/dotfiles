@@ -11,6 +11,7 @@ fi
 ln -sf ~/.dotfiles/config/btop ~/.config/.
 # Short options: macOS has no long ones.
 mkdir -p ~/.claude/skills
+ln -sfn ~/.dotfiles/config/claude/skills/k-loop-review ~/.claude/skills/k-loop-review
 ln -sfn ~/.dotfiles/config/claude/skills/k-security-audit ~/.claude/skills/k-security-audit
 ln -sf ~/.dotfiles/config/claude/statusline.sh ~/.claude/statusline.sh
 ln -sf ~/.dotfiles/config/fontconfig ~/.config/.
