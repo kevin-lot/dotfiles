@@ -1,7 +1,7 @@
 # The two files of an audit
 
-Both are at the root of the project, in `.git/info/exclude`, never committed. Write them in simple English
-(ASD-STE100). Give the file and the line of each place, and the commands that a next agent can run again.
+Both are in the reports folder of the project, outside the project (SKILL.md, "The two files"). Write them
+in simple English (ASD-STE100). Give the file and the line of each place, and the commands that a next agent can run again.
 
 ## SECURITY-PLAN.md
 
