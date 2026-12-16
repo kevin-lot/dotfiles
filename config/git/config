@@ -3,7 +3,8 @@
 # git config hook.worktree.enabled false
 #
 # - It does nothing after a clone, or after a change of branch (the old commit is not only zeros).
-# - The copy of target/ (Rust) shares its data with the original: almost no more disk space.
+# - The copy of target/ and rust/target/ (Rust) shares its data with the original: almost no more
+#   disk space.
 #   btrfs does this with --reflink, and APFS with -c. With -c, cp can make a full copy on another
 #   disk with no error: the hook compares the disks first.
 [hook "worktree"]
@@ -19,17 +20,19 @@
 			cp \"$main/mise.local.toml\" mise.local.toml; \
 		fi; \
 		\
-		if [ ! -f Cargo.toml ] || [ ! -d \"$main/target\" ] || [ -e target ]; then exit 0; fi; \
-		copy_target() { cp --archive --reflink=always \"$main/target\" target; }; \
+		copy_target() { cp --archive --reflink=always \"$main/$1/target\" \"$1/target\"; }; \
 		if [ \"$(uname -s)\" = Darwin ]; then \
 			copy_target() { \
-				[ \"$(/usr/bin/stat -f %d \"$main/target\")\" = \"$(/usr/bin/stat -f %d .)\" ] \
-					&& /bin/cp -cpR \"$main/target\" target; \
+				[ \"$(/usr/bin/stat -f %d \"$main/$1/target\")\" = \"$(/usr/bin/stat -f %d \"$1\")\" ] \
+					&& /bin/cp -cpR \"$main/$1/target\" \"$1/target\"; \
 			}; \
 		fi; \
-		if ! copy_target 2>/dev/null; then \
-			rm -rf target; \
-			echo 'worktree hook: target/ is not copied. Create the worktree on the disk of the project.' >&2; \
-			exit 1; \
-		fi; \
+		for crate in . rust; do \
+			if [ ! -f \"$crate/Cargo.toml\" ] || [ ! -d \"$main/$crate/target\" ] || [ -e \"$crate/target\" ]; then continue; fi; \
+			if ! copy_target \"$crate\" 2>/dev/null; then \
+				rm -rf \"$crate/target\"; \
+				echo \"worktree hook: $crate/target is not copied. Create the worktree on the disk of the project.\" >&2; \
+				exit 1; \
+			fi; \
+		done; \
 	); prepare_worktree"
