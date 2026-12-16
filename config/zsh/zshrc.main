@@ -8,7 +8,7 @@ bindkey -e
 
 HISTSIZE=50000
 SAVEHIST=50000
-HISTFILE="${HOME}/.config/zsh/histfile"
+HISTFILE="${HOME}/.zsh_history"
 setopt histignorealldups
 setopt sharehistory # share across all zsh sessions
 setopt extended_history # record timestamp and duration
