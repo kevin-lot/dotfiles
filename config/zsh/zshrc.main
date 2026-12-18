@@ -127,35 +127,10 @@ SOURCES=(
 for SOURCE in "${SOURCES[@]}"; do [[ -f "${SOURCE}" ]] && source "${SOURCE}" && LOADED+=("${SOURCE}"); done
 unset SOURCE SOURCES
 
-######################################
-## program completion configuration ##
-######################################
+###############################
+## completion initialization ##
+###############################
 
-ZSH_FPATH="${XDG_CACHE_HOME:-${HOME}/.cache}/zsh/completions"
-[[ -d "${ZSH_FPATH}" ]] || install -d -m 700 "${ZSH_FPATH}"
-fpath+=("${ZSH_FPATH}")
-
-_refresh_completion() {
-  local name=$1
-  local target="${ZSH_FPATH}/_$1"
-  (( $+commands[$name] )) || return 0
-
-  # skip: completion file exists and is less than 7 days old
-  # (N = no error if no match, . = regular file, md-7 = modified < 7 days)
-  local -a fresh=( ${target}(N.md-7) ) # -a = array (indexed list)
-  (( $#fresh )) && return 0
-
-  shift # drop the name: $@ is now the command generating the completion
-  # write to a .tmp file first: > empties the target before the command runs, so a failure would leave an empty "fresh" file
-  "$@" > "${target}.tmp" && mv -f "${target}.tmp" "$target" || rm -f "${target}.tmp"
-}
-_refresh_completion mise           mise completion zsh
-_refresh_completion poetry         poetry completions zsh
-_refresh_completion dagger         dagger completion zsh
-_refresh_completion terraform-docs terraform-docs completion zsh
-unfunction _refresh_completion
-
-# fpath is now complete: init completion systems
 # full security check only when the dump is older than 24h
 autoload -Uz compinit
 ZCOMPDUMP_FRESH=( ${ZDOTDIR:-$HOME}/.zcompdump(N.mh-24) )
@@ -165,12 +140,6 @@ ZCOMPDUMP_FRESH=( ${ZDOTDIR:-$HOME}/.zcompdump(N.mh-24) )
 # compinit only rewrites the dump on changes: touch it to reset the 24h window
 (( ! $#ZCOMPDUMP_FRESH )) && compinit && touch "${ZDOTDIR:-$HOME}/.zcompdump"
 unset ZCOMPDUMP_FRESH
-autoload -Uz bashcompinit
-bashcompinit
-
-(( $+commands[aws_completer] )) && complete -C aws_completer aws
-(( $+commands[terraform] )) && complete -o nospace -C terraform terraform
-(( $+commands[terragrunt] )) && complete -o nospace -C terragrunt terragrunt
 
 #############
 ## plugins ##
