@@ -108,6 +108,13 @@ if [[ $OSTYPE == darwin* ]] && (( $+commands[colima] )); then
     LOADED+=("colima")
 fi
 
+# podman (linux): act, dagger and testcontainers look for the docker socket
+if [[ $OSTYPE == linux* ]] && (( $+commands[podman] )); then
+    export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/podman/podman.sock"
+    export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="${XDG_RUNTIME_DIR}/podman/podman.sock"
+    LOADED+=("podman")
+fi
+
 # mise first: paths, aliases and completions below are guarded on tools mise installs
 SOURCES=(
     "${HOME}/.config/zsh/zshrc.mise" \
