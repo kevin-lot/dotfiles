@@ -1,7 +1,9 @@
 (( $+commands[batcat] )) && alias bat="batcat"
 alias git="LC_MESSAGES=en_US.UTF-8 git"
 alias git_size="git rev-list --objects --all | git cat-file --batch-check=\"%(objecttype) %(objectname) %(objectsize) %(rest)\" | sed -n \"s/^blob //p\" | sort --numeric-sort --key=2 | cut -c 1-12,41- | numfmt --field=2 --to=iec-i --suffix=B --padding=7 --round=nearest"
-alias gitversion='docker run --rm -v "$PWD":/repo gittools/gitversion:latest /repo'
+(( $+commands[docker] )) && alias gitversion='docker run --rm -v "$PWD":/repo gittools/gitversion:latest /repo'
+# label=disable: no SELinux relabel of the whole repository
+(( $+commands[podman] )) && alias gitversion='podman run --rm --security-opt label=disable --userns=keep-id -v "$PWD":/repo docker.io/gittools/gitversion:latest /repo'
 if (( $+commands[lsd] )); then
     alias ll="lsd -la"
     alias ls="lsd"
