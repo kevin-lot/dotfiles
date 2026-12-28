@@ -8,7 +8,7 @@ git clone https://github.com/kevin-lot/dotfiles.git ~/.dotfiles
 The folder must be `~/.dotfiles`: the script and the links use this path.
 
 `install.sh` links each configuration to its place in `~/.config` or `~/.claude`. It creates
-`~/.zshrc` when there is none. When `~/.zshrc` exists, add this line to it:
+`~/.zshrc` when there is none. When `~/.zshrc` exists without this line, the script asks you to add it:
 
 ```bash
 source ~/.config/zsh/zshrc.main

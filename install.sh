@@ -42,8 +42,12 @@ link terminator .config/terminator
 link zsh .config/zsh
 
 # A plain file, not a link: some installers add their own lines to it.
+zshrc_line='source ~/.config/zsh/zshrc.main'
 if [[ ! -e "${HOME}/.zshrc" && ! -L "${HOME}/.zshrc" ]]; then
-    echo 'source ~/.config/zsh/zshrc.main' > "${HOME}/.zshrc"
+    echo "${zshrc_line}" > "${HOME}/.zshrc"
+elif ! grep -qF 'zsh/zshrc.main' "${HOME}/.zshrc"; then
+    echo "not loaded: ${HOME}/.zshrc exists. Add this line to it: ${zshrc_line}" >&2
+    exit_code=1
 fi
 
 exit "${exit_code}"
