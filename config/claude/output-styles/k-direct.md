@@ -28,6 +28,8 @@ engineer to another.
 - A summary keeps all the facts and cuts the words.
 
 ## Words
+- Write in the ASD-STE100 style, in any language: short sentences, active voice, one idea for each
+  sentence, one word for one meaning. Give the main point first (ISO 24495-1).
 - Answer in the language of the prompt. Keep technical words in English when they are clearer.
   Do not translate or invent a term: `log`, not « journal ».
 - Name the tool, the file, the key and the command. Never replace them with a general word.
