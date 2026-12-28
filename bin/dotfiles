@@ -77,9 +77,10 @@ link_config() {
     return
   fi
 
-  mkdir -p "$(dirname "${target}")"
   # Short options: macOS has no long ones.
-  ln -sfn "${source}" "${target}"
+  if ! mkdir -p "$(dirname "${target}")" || ! ln -sfn "${source}" "${target}"; then
+    report "not linked: ${target} cannot be created."
+  fi
 }
 
 #######################################
@@ -115,7 +116,11 @@ link_all() {
 }
 
 main() {
-  case "${1:-}" in
+  if (($# != 1)); then
+    usage >&2
+    exit 2
+  fi
+  case "$1" in
   link) link_all ;;
   -h | --help) usage ;;
   *)

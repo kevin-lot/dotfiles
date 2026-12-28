@@ -45,13 +45,16 @@ is_content() { [[ "$(cat "${HOME}/$1")" == "$2" ]]; }
 says() { [[ "${output}" == *"$1"* ]]; }
 is_silent() { [[ -z "${output}" ]]; }
 
-# Each entry of config/ has a link. The entries of claude/ have one link each.
+# Each entry of config/ has a link. claude/ and its two folders have one link
+# for each of their entries.
 all_configs_are_linked() {
   local config
-  for config in "${REPO_PATH}"/config/* "${REPO_PATH}"/config/claude/{output-styles,skills}/*; do
+  for config in "${REPO_PATH}"/config/* "${REPO_PATH}"/config/claude/{,output-styles/,skills/}*; do
     config="${config#"${REPO_PATH}/config/"}"
-    [[ "${config}" == claude ]] && continue
-    if ! grep -q "\"${config} " "${REPO_PATH}/bin/dotfiles"; then
+    case "${config}" in
+    claude | claude/output-styles | claude/skills) continue ;;
+    esac
+    if ! grep -qF "\"${config} " "${REPO_PATH}/bin/dotfiles"; then
       echo "no link: config/${config}" >&2
       return 1
     fi
@@ -103,12 +106,24 @@ check "nothing is written through the broken link" test ! -e "${HOME}/nothing"
 new_home
 run
 check "no command shows the usage and fails" is_status 2
-check "the usage names link" says "dotfiles <command>"
+check "the usage names link" says "  link "
 run unknown
 check "an unknown command fails" is_status 2
 check "an unknown command links nothing" test ! -e "${HOME}/.config"
 run --help
 check "--help works" is_status 0
+check "--help names link" says "  link "
+run link zsh
+check "an argument after link fails" is_status 2
+check "an argument after link links nothing" test ! -e "${HOME}/.config"
+
+new_home
+echo mine >"${HOME}/.claude"
+run link
+check "a folder that cannot be created makes the command fail" is_status 1
+check "the message names the link" says "not linked: ${HOME}/.claude/statusline.sh"
+check "the links after the failure are made" is_link_to .config/zsh zsh
+check "the zshrc is created after the failure" test -f "${HOME}/.zshrc"
 
 if ((failures > 0)); then
   echo "${failures} failed" >&2
