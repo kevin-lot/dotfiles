@@ -28,7 +28,7 @@
 			}; \
 		fi; \
 		for crate in . rust; do \
-			if [ ! -f \"$crate/Cargo.toml\" ] || [ ! -d \"$main/$crate/target\" ] || [ -e \"$crate/target\" ]; then continue; fi; \
+			if [ ! -f \"$crate/Cargo.toml\" ] || [ ! -d \"$main/$crate/target\" ] || [ -L \"$main/$crate/target\" ] || [ -e \"$crate/target\" ]; then continue; fi; \
 			if ! copy_target \"$crate\" 2>/dev/null; then \
 				rm -rf \"$crate/target\"; \
 				echo \"worktree hook: $crate/target is not copied. Create the worktree on the disk of the project.\" >&2; \
