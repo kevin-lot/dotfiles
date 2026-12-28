@@ -1,8 +1,8 @@
 local config = import("micro/config")
-local os = import("os")
+local runtime = import("runtime")
 
 function init()
-    if os.Getenv("OSTYPE") == "darwin" then
+    if runtime.GOOS == "darwin" then
         -- macOS
         config.TryBindKey("Cmd-y", "Redo", true)
         config.TryBindKey("Cmd-z", "Undo", true)
