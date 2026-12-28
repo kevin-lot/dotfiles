@@ -3,6 +3,8 @@
 # git config hook.worktree.enabled false
 #
 # - It does nothing after a clone, or after a change of branch (the old commit is not only zeros).
+# - It copies the local files and the folders of Hardening only when git ignores them: some projects
+#   commit these folders.
 # - The copy of target/ and rust/target/ (Rust) shares its data with the original: almost no more
 #   disk space.
 #   btrfs does this with --reflink, and APFS with -c. With -c, cp can make a full copy on another
@@ -16,9 +18,16 @@
 		if [ \"$(git rev-parse --path-format=absolute --git-dir)\" = \"$common\" ]; then exit 0; fi; \
 		main=$(dirname \"$common\"); \
 		\
-		if [ -f \"$main/mise.local.toml\" ] && [ ! -e mise.local.toml ]; then \
-			cp \"$main/mise.local.toml\" mise.local.toml; \
-		fi; \
+		for file in CLAUDE.local.md mise.local.toml; do \
+			if [ ! -f \"$main/$file\" ] || [ -e \"$file\" ] || ! git check-ignore --quiet \"$file\"; then continue; fi; \
+			cp \"$main/$file\" \"$file\"; \
+		done; \
+		\
+		for folder in .claude/rules/apply-guidelines-generated mise-tasks/generated/hardening; do \
+			if [ ! -d \"$main/$folder\" ] || [ -e \"$folder\" ] || ! git check-ignore --quiet \"$folder/\"; then continue; fi; \
+			mkdir -p \"$(dirname \"$folder\")\"; \
+			cp -pR \"$main/$folder\" \"$folder\"; \
+		done; \
 		\
 		copy_target() { cp --archive --reflink=always \"$main/$1/target\" \"$1/target\"; }; \
 		if [ \"$(uname -s)\" = Darwin ]; then \
