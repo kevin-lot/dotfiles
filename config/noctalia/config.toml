@@ -104,9 +104,6 @@ directory = "/home/kevin/Pictures/Wallpapers"
     [wallpaper.default]
     path = "/home/kevin/Pictures/Wallpapers/backiee-317047-landscape.jpg"
 
-    [wallpaper.last]
-    path = "/home/kevin/Pictures/Wallpapers/backiee-317047-landscape.jpg"
-
     [wallpaper.monitors.eDP-1]
     path = "/home/kevin/Pictures/Wallpapers/backiee-317047-landscape.jpg"
 

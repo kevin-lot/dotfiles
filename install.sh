@@ -45,8 +45,8 @@ link zsh .config/zsh
 zshrc_line='source ~/.config/zsh/zshrc.main'
 if [[ ! -e "${HOME}/.zshrc" && ! -L "${HOME}/.zshrc" ]]; then
     echo "${zshrc_line}" > "${HOME}/.zshrc"
-elif ! grep -qF 'zsh/zshrc.main' "${HOME}/.zshrc"; then
-    echo "not loaded: ${HOME}/.zshrc exists. Add this line to it: ${zshrc_line}" >&2
+elif ! grep -qs '^[^#]*zsh/zshrc\.main' "${HOME}/.zshrc"; then
+    echo "not loaded: ${HOME}/.zshrc does not load the zsh configuration. It must have this line: ${zshrc_line}" >&2
     exit_code=1
 fi
 

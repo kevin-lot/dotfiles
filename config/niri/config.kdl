@@ -20,6 +20,7 @@ input {
             // from org.freedesktop.locale1. You can control these using
             // localectl set-x11-keymap.
 
+            // From linux/install.sh of https://github.com/kevin-lot/keyboard-mapping
             layout "iook"
         }
 

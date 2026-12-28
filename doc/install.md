@@ -18,3 +18,6 @@ The script does not replace a file or a folder that is not a link. It shows its 
 run the script again.
 
 The script installs no tool. The zsh configuration ignores the tools that are not installed.
+
+niri uses the keyboard layout `iook`. Install it with `linux/install.sh` of
+[keyboard-mapping](https://github.com/kevin-lot/keyboard-mapping), before you start niri.
