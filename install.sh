@@ -1,29 +1,44 @@
 #!/usr/bin/env bash
 
-#set -o xtrace -o errexit
-set -o errexit
+set -o errexit -o nounset
 
-OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-if [[ "${OS}" == "linux" ]]; then
-    OS=$(uname -n | tr '[:upper:]' '[:lower:]')
-fi
+exit_code=0
 
-ln -sf ~/.dotfiles/config/btop ~/.config/.
-# Short options: macOS has no long ones.
-mkdir -p ~/.claude/skills
-ln -sfn ~/.dotfiles/config/claude/skills/k-concept-refactor ~/.claude/skills/k-concept-refactor
-ln -sfn ~/.dotfiles/config/claude/skills/k-loop-review ~/.claude/skills/k-loop-review
-ln -sfn ~/.dotfiles/config/claude/skills/k-security-audit ~/.claude/skills/k-security-audit
-ln -sf ~/.dotfiles/config/claude/statusline.sh ~/.claude/statusline.sh
-mkdir -p ~/.claude/output-styles
-ln -sfn ~/.dotfiles/config/claude/output-styles/k-direct.md ~/.claude/output-styles/k-direct.md
-ln -sf ~/.dotfiles/config/fontconfig ~/.config/.
-ln -sf ~/.dotfiles/config/git ~/.config/.
-ln -sf ~/.dotfiles/config/lazygit ~/.config/.
-ln -sf ~/.dotfiles/config/lsd ~/.config/.
-ln -sf ~/.dotfiles/config/micro ~/.config/.
-ln -sf ~/.dotfiles/config/niri ~/.config/.
-ln -sf ~/.dotfiles/config/noctalia ~/.config/.
-ln -sf ~/.dotfiles/config/terminator ~/.config/.
-ln -sf ~/.dotfiles/config/zsh ~/.config/.
-ln -sf ~/.dotfiles/config/starship.toml ~/.config/.
+link() {
+    local source="${HOME}/.dotfiles/config/$1"
+    local target="${HOME}/$2"
+
+    if [[ ! -e "${source}" ]]; then
+        echo "not linked: ${source} does not exist." >&2
+        exit_code=1
+        return
+    fi
+    if [[ -e "${target}" && ! -L "${target}" ]]; then
+        echo "not linked: ${target} is not a link. Move it, then run this script again." >&2
+        exit_code=1
+        return
+    fi
+
+    mkdir -p "$(dirname "${target}")"
+    # Short options: macOS has no long ones.
+    ln -sfn "${source}" "${target}"
+}
+
+link btop .config/btop
+link claude/output-styles/k-direct.md .claude/output-styles/k-direct.md
+link claude/skills/k-concept-refactor .claude/skills/k-concept-refactor
+link claude/skills/k-loop-review .claude/skills/k-loop-review
+link claude/skills/k-security-audit .claude/skills/k-security-audit
+link claude/statusline.sh .claude/statusline.sh
+link fontconfig .config/fontconfig
+link git .config/git
+link lazygit .config/lazygit
+link lsd .config/lsd
+link micro .config/micro
+link niri .config/niri
+link noctalia .config/noctalia
+link starship.toml .config/starship.toml
+link terminator .config/terminator
+link zsh .config/zsh
+
+exit "${exit_code}"
