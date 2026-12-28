@@ -51,8 +51,10 @@ all_configs_are_linked() {
   for config in "${REPO_PATH}"/home/.[!.]* "${REPO_PATH}"/home/.config/* \
     "${REPO_PATH}"/home/.claude/{,output-styles/,skills/}*; do
     config="${config#"${REPO_PATH}/home/"}"
-    # The folders that also have files of other programs: their entries are linked.
     case "${config}" in
+    # A file of the macOS Finder.
+    .DS_Store) continue ;;
+    # The folders that also have files of other programs: their entries are linked.
     .claude | .claude/output-styles | .claude/skills | .config) continue ;;
     esac
     if ! grep -qxF "  ${config}" "${REPO_PATH}/bin/dotfiles"; then
