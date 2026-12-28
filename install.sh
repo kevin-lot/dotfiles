@@ -41,4 +41,13 @@ link starship.toml .config/starship.toml
 link terminator .config/terminator
 link zsh .config/zsh
 
+# A plain file, not a link: some installers add their own lines to it.
+zshrc_line='source ~/.config/zsh/zshrc.main'
+if [[ ! -e "${HOME}/.zshrc" && ! -L "${HOME}/.zshrc" ]]; then
+    echo "${zshrc_line}" > "${HOME}/.zshrc"
+elif ! grep -qs '^[^#]*zsh/zshrc\.main' "${HOME}/.zshrc"; then
+    echo "not loaded: ${HOME}/.zshrc does not load the zsh configuration. It must have this line: ${zshrc_line}" >&2
+    exit_code=1
+fi
+
 exit "${exit_code}"

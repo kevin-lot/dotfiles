@@ -55,10 +55,6 @@ recent-windows {
     }
 }
 
-switch-events {
-    lid-close { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "sessionMenu" "lockAndSuspend"; }
-}
-
 window-rule {
     geometry-corner-radius 12
     clip-to-geometry true
