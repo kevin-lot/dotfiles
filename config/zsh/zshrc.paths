@@ -1,6 +1,16 @@
 # -g: this file is sourced from zshrc.main, keep path global; -U: no duplicates
 typeset -gU path PATH
 
+# the GNU tools of brew, for the same options as on linux
+if [[ $OSTYPE == darwin* ]]; then
+    path=(
+        ${HOMEBREW_PREFIX}/opt/coreutils/libexec/gnubin(N/)
+        ${HOMEBREW_PREFIX}/opt/findutils/libexec/gnubin(N/)
+        ${HOMEBREW_PREFIX}/opt/gnu-sed/libexec/gnubin(N/)
+        $path
+    )
+fi
+
 # prepended in this order, (N/) skips missing directories
 path=(
     ${HOME}/.local/bin(N/)
