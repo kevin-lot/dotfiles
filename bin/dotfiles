@@ -4,26 +4,28 @@
 
 set -o errexit -o nounset -o pipefail
 
-readonly CONFIG_PATH="${HOME}/.dotfiles/config"
+# It has the same tree as the home folder.
+readonly SOURCE_PATH="${HOME}/.dotfiles/home"
 readonly ZSHRC_LINE='source ~/.config/zsh/zshrc.main'
-# Each configuration and its place in the home folder.
+# Each link: the same path in home/ and in the home folder. Not the full .claude
+# or .config: other programs write their files there.
 readonly LINKS=(
-  "btop .config/btop"
-  "claude/output-styles/k-direct.md .claude/output-styles/k-direct.md"
-  "claude/skills/k-concept-refactor .claude/skills/k-concept-refactor"
-  "claude/skills/k-loop-review .claude/skills/k-loop-review"
-  "claude/skills/k-security-audit .claude/skills/k-security-audit"
-  "claude/statusline.sh .claude/statusline.sh"
-  "fontconfig .config/fontconfig"
-  "git .config/git"
-  "lazygit .config/lazygit"
-  "lsd .config/lsd"
-  "micro .config/micro"
-  "niri .config/niri"
-  "noctalia .config/noctalia"
-  "starship.toml .config/starship.toml"
-  "terminator .config/terminator"
-  "zsh .config/zsh"
+  .claude/output-styles/k-direct.md
+  .claude/skills/k-concept-refactor
+  .claude/skills/k-loop-review
+  .claude/skills/k-security-audit
+  .claude/statusline.sh
+  .config/btop
+  .config/fontconfig
+  .config/git
+  .config/lazygit
+  .config/lsd
+  .config/micro
+  .config/niri
+  .config/noctalia
+  .config/starship.toml
+  .config/terminator
+  .config/zsh
 )
 
 exit_code=0
@@ -59,14 +61,13 @@ report() {
 #######################################
 # Link one configuration. A file or a folder that is not a link stays.
 # Globals:
-#   CONFIG_PATH
+#   SOURCE_PATH
 # Arguments:
-#   The configuration, relative to config/.
-#   Its place, relative to the home folder.
+#   The path of the configuration, in home/ and in the home folder.
 #######################################
 link_config() {
-  local source="${CONFIG_PATH}/$1"
-  local target="${HOME}/$2"
+  local source="${SOURCE_PATH}/$1"
+  local target="${HOME}/$1"
 
   if [[ ! -e "${source}" ]]; then
     report "not linked: ${source} does not exist."
@@ -110,7 +111,7 @@ link_all() {
   local link
 
   for link in "${LINKS[@]}"; do
-    link_config "${link%% *}" "${link#* }"
+    link_config "${link}"
   done
   create_zshrc
 }

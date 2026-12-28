@@ -40,22 +40,23 @@ check() {
 }
 
 is_status() { [[ "${status}" == "$1" ]]; }
-is_link_to() { [[ "$(readlink "${HOME}/$1")" == "${HOME}/.dotfiles/config/$2" ]]; }
+is_linked() { [[ "$(readlink "${HOME}/$1")" == "${HOME}/.dotfiles/home/$1" ]]; }
 is_content() { [[ "$(cat "${HOME}/$1")" == "$2" ]]; }
 says() { [[ "${output}" == *"$1"* ]]; }
 is_silent() { [[ -z "${output}" ]]; }
 
-# Each entry of config/ has a link. claude/ and its two folders have one link
-# for each of their entries.
+# Each configuration of home/ has a link.
 all_configs_are_linked() {
   local config
-  for config in "${REPO_PATH}"/config/* "${REPO_PATH}"/config/claude/{,output-styles/,skills/}*; do
-    config="${config#"${REPO_PATH}/config/"}"
+  for config in "${REPO_PATH}"/home/.[!.]* "${REPO_PATH}"/home/.config/* \
+    "${REPO_PATH}"/home/.claude/{,output-styles/,skills/}*; do
+    config="${config#"${REPO_PATH}/home/"}"
+    # The folders that also have files of other programs: their entries are linked.
     case "${config}" in
-    claude | claude/output-styles | claude/skills) continue ;;
+    .claude | .claude/output-styles | .claude/skills | .config) continue ;;
     esac
-    if ! grep -qF "\"${config} " "${REPO_PATH}/bin/dotfiles"; then
-      echo "no link: config/${config}" >&2
+    if ! grep -qxF "  ${config}" "${REPO_PATH}/bin/dotfiles"; then
+      echo "no link: home/${config}" >&2
       return 1
     fi
   done
@@ -65,9 +66,9 @@ new_home
 run link
 check "link works in an empty home" is_status 0
 check "link says nothing when all is well" is_silent
-check "a folder is linked" is_link_to .config/zsh zsh
-check "a file is linked" is_link_to .config/starship.toml starship.toml
-check "a skill is linked" is_link_to .claude/skills/k-loop-review claude/skills/k-loop-review
+check "a folder is linked" is_linked .config/zsh
+check "a file is linked" is_linked .config/starship.toml
+check "a skill is linked" is_linked .claude/skills/k-loop-review
 check "the zshrc is created" is_content .zshrc 'source ~/.config/zsh/zshrc.main'
 run link
 check "a second link works" is_status 0
@@ -82,8 +83,8 @@ run link
 check "a real folder makes the command fail" is_status 1
 check "the message names the folder" says "${HOME}/.config/micro is not a link"
 check "the real folder stays" is_content .config/micro/settings.json mine
-check "the next links are made" is_link_to .config/zsh zsh
-check "an old link is replaced" is_link_to .config/btop btop
+check "the next links are made" is_linked .config/zsh
+check "an old link is replaced" is_linked .config/btop
 
 new_home
 echo 'export A=1' >"${HOME}/.zshrc"
@@ -106,13 +107,13 @@ check "nothing is written through the broken link" test ! -e "${HOME}/nothing"
 new_home
 rm "${HOME}/.dotfiles"
 mkdir "${HOME}/.dotfiles"
-cp -R "${REPO_PATH}/bin" "${REPO_PATH}/config" "${HOME}/.dotfiles"
-rm -r "${HOME}/.dotfiles/config/btop"
+cp -R "${REPO_PATH}/bin" "${REPO_PATH}/home" "${HOME}/.dotfiles"
+rm -r "${HOME}/.dotfiles/home/.config/btop"
 run link
 check "a missing configuration makes the command fail" is_status 1
-check "the message names the configuration" says "config/btop does not exist"
+check "the message names the configuration" says "home/.config/btop does not exist"
 check "a missing configuration makes no link" test ! -L "${HOME}/.config/btop"
-check "the links after a missing configuration are made" is_link_to .config/zsh zsh
+check "the links after a missing configuration are made" is_linked .config/zsh
 
 new_home
 run
@@ -133,7 +134,7 @@ echo mine >"${HOME}/.claude"
 run link
 check "a folder that cannot be created makes the command fail" is_status 1
 check "the message names the link" says "not linked: ${HOME}/.claude/statusline.sh"
-check "the links after the failure are made" is_link_to .config/zsh zsh
+check "the links after the failure are made" is_linked .config/zsh
 check "the zshrc is created after the failure" test -f "${HOME}/.zshrc"
 
 if ((failures > 0)); then

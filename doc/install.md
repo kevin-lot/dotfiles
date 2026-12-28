@@ -8,8 +8,9 @@ git clone https://github.com/kevin-lot/dotfiles.git ~/.dotfiles
 The folder must be `~/.dotfiles`: the command and the links use this path. In a new terminal,
 `dotfiles link` is then enough, from any folder.
 
-`dotfiles link` links each configuration to its place in `~/.config` or `~/.claude`. Run it again
-after a new configuration comes in the repository. It creates `~/.zshrc` when there is none. When
+`home/` has the same tree as the home folder. `dotfiles link` links each configuration to the same
+place: `~/.config/zsh` is a link to `~/.dotfiles/home/.config/zsh`. Run it again after a new
+configuration comes in the repository. It creates `~/.zshrc` when there is none. When
 `~/.zshrc` exists without this line, the command asks you to add it:
 
 ```bash

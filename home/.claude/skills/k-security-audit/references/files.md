@@ -11,7 +11,7 @@ A plan that another agent can follow without this conversation.
 # Security audit plan
 
 Date, scope (full or follow-up, and why), commit of the project, commit of the skill
-(`git -C ~/.dotfiles log -1 --format=%h -- config/claude/skills/k-security-audit`).
+(`git -C ~/.dotfiles log -1 --format=%h -- home/.claude/skills/k-security-audit`).
 
 One paragraph: what the program is, how users get it and update it, what an agent does with this plan (follow the
 tasks in order, write the findings in SECURITY-REPORT.md, do not fix: the user decides).
