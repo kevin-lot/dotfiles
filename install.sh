@@ -41,4 +41,9 @@ link starship.toml .config/starship.toml
 link terminator .config/terminator
 link zsh .config/zsh
 
+# A plain file, not a link: some installers add their own lines to it.
+if [[ ! -e "${HOME}/.zshrc" && ! -L "${HOME}/.zshrc" ]]; then
+    echo 'source ~/.config/zsh/zshrc.main' > "${HOME}/.zshrc"
+fi
+
 exit "${exit_code}"
