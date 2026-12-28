@@ -14,6 +14,7 @@ fi
 # prepended in this order, (N/) skips missing directories
 path=(
     ${HOME}/.local/bin(N/)
+    ${HOME}/.dotfiles/bin(N/)
     ${HOME}/bin(N/)
     ${HOME}/.pub-cache/bin(N/)
     ${HOME}/Softwares/sdk/android/platform-tools(N/)
