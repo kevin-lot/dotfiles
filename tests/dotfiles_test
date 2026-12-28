@@ -104,6 +104,17 @@ check "a broken link of the zshrc makes the command fail" is_status 1
 check "nothing is written through the broken link" test ! -e "${HOME}/nothing"
 
 new_home
+rm "${HOME}/.dotfiles"
+mkdir "${HOME}/.dotfiles"
+cp -R "${REPO_PATH}/bin" "${REPO_PATH}/config" "${HOME}/.dotfiles"
+rm -r "${HOME}/.dotfiles/config/btop"
+run link
+check "a missing configuration makes the command fail" is_status 1
+check "the message names the configuration" says "config/btop does not exist"
+check "a missing configuration makes no link" test ! -L "${HOME}/.config/btop"
+check "the links after a missing configuration are made" is_link_to .config/zsh zsh
+
+new_home
 run
 check "no command shows the usage and fails" is_status 2
 check "the usage names link" says "  link "
