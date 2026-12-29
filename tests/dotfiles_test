@@ -187,6 +187,11 @@ echo "${name} $*" >>"${HOME}/calls"
 [[ "${name} $*" != "brew --prefix" ]] || echo /brew
 [[ "${name} $*" != "colima list --json" ]] || echo "${MACHINES:-}"
 [[ "${name}" != mise ]] || echo "mise in ${PWD}" >>"${HOME}/calls"
+# Ctrl-C sends SIGINT to all the processes, and some tools catch it.
+if [[ -n "${INTERRUPTS:-}" && "${name} $*" == "${INTERRUPTS}"* ]]; then
+  trap 'exit 1' INT
+  kill -INT 0
+fi
 [[ -z "${FAILS}" || "${name} $*" != "${FAILS}"* ]]
 EOF
 chmod +x "${WORK_PATH}/fake_command"
@@ -275,6 +280,25 @@ mv "${WORK_PATH}/plugin.git" "${WORK_PATH}/plugins/zsh-autosuggestions.git"
 check "the summary shows the links that fail" says "FAILED   links"
 check "the summary shows the plugins that fail" says "FAILED   zsh plugins"
 check "a plugin that fails does not stop the others" test -d "${HOME}/.zsh_plugins/zsh-syntax-highlighting"
+
+# A job of its own (set -m): SIGINT goes only to the update, not to this test.
+for command in "dnf upgrade" "mise install"; do
+  new_computer "${FEDORA[@]}"
+  set -m
+  status=0
+  INTERRUPTS="${command}" "${HOME}/.dotfiles/bin/dotfiles" update >"${HOME}/output" 2>&1 &
+  wait $! || status=$?
+  set +m
+  output="$(cat "${HOME}/output")"
+  check "Ctrl-C during ${command} stops the update" is_status 130
+  check "nothing runs after Ctrl-C during ${command}" is_not_called "mise upgrade"
+done
+
+new_computer "${FEDORA[@]}"
+mv "${HOME}/.dotfiles/packages/common.txt" "${HOME}/common.txt"
+run update
+check "a missing list makes the step fail" says "FAILED   dnf packages"
+check "nothing is installed without all the lists" is_not_called "dnf install"
 
 new_computer uname
 run update

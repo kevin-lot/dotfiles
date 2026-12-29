@@ -163,6 +163,8 @@ run_step() {
   set +o errexit
   (
     set -o errexit
+    # A subshell does not keep the trap of update_all.
+    trap 'exit 130' INT
     "$2"
   )
   status=$?
@@ -233,7 +235,7 @@ list_packages() {
   local list
 
   for list in "$@"; do
-    sed -e '/^#/d' -e '/^$/d' "${PACKAGES_PATH}/${list}.txt"
+    sed -e '/^#/d' -e '/^$/d' "${PACKAGES_PATH}/${list}.txt" || return
   done
 }
 
@@ -359,6 +361,9 @@ link_step() {
 #   Writes the results to stdout.
 #######################################
 update_all() {
+  # Some tools catch Ctrl-C and end with a normal error: without the trap, the
+  # next step then starts.
+  trap 'exit 130' INT
   update_repository
   if [[ "$(uname -s)" == Darwin ]]; then
     run_step "brew packages" update_brew_packages
