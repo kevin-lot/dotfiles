@@ -5,7 +5,6 @@ gcc
 gcc-c++
 gparted
 kernel-devel
-lsd
 make
 niri
 noctalia
