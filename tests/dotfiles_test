@@ -56,15 +56,17 @@ new_computer() {
   export FAILS PATH
 }
 
-# Commit a change of a file in the origin of the repository.
-commit_in_origin() {
-  git clone --quiet "${WORK_PATH}/origin.git" "${HOME}/work"
-  echo "$2" >>"${HOME}/work/$1"
+# Add a line to a file, and commit it in a bare repository of WORK_PATH.
+commit_in() {
+  git clone --quiet "${WORK_PATH}/$1" "${HOME}/work"
+  echo "$3" >>"${HOME}/work/$2"
+  git -C "${HOME}/work" add --all
   git -C "${HOME}/work" commit --quiet --all --message change
   git -C "${HOME}/work" push --quiet
   rm -rf "${HOME}/work"
 }
 
+is_private() { [[ "$(ls -ld "${HOME}/$1")" == drwx------* ]]; }
 is_called() { grep -qxF -e "$1" "${HOME}/calls"; }
 is_not_called() { ! grep -qF -e "$1" "${HOME}/calls"; }
 is_status() { [[ "${status}" == "$1" ]]; }
@@ -172,7 +174,7 @@ check "the zshrc is created after the failure" test -f "${HOME}/.zshrc"
 # The update. git is the real one, with local repositories only.
 REAL_PATH="${WORK_PATH}/real"
 mkdir "${REAL_PATH}"
-for tool in basename bash cat chmod cp dirname env git grep install ln mkdir \
+for tool in basename bash cat chmod cp dirname env git grep install ln ls mkdir \
   mktemp mv readlink rm sed; do
   ln -s "$(command -v "${tool}")" "${REAL_PATH}/${tool}"
 done
@@ -221,6 +223,7 @@ run update
 cd "${REPO_PATH}"
 check "update works on Fedora" is_status 0
 check "copr is enabled" is_called "dnf copr --assumeyes enable jdxcode/mise"
+check "copr is enabled for starship" is_called "dnf copr --assumeyes enable atim/starship"
 check "the packages are updated" is_called "dnf upgrade --assumeyes --refresh"
 check "the packages of the two lists are installed" is_called "dnf install --assumeyes git micro mise ncdu nmap starship xmlstarlet automake dconf-editor gcc gcc-c++ gparted kernel-devel lsd make niri noctalia podman rpi-imager terminator traceroute zsh"
 check "flatpak is updated" is_called "flatpak update --assumeyes --noninteractive"
@@ -232,17 +235,35 @@ check "mise runs in the home folder" is_called "mise in ${HOME}"
 check "mise does not run in the current project" is_not_called "mise in ${HOME}/project"
 check "the cargo cache is cleaned" is_called "mise exec -- cargo cache --autoclean"
 check "a zsh plugin is cloned" test -d "${HOME}/.zsh_plugins/zsh-autosuggestions/.git"
+check "the folder of the plugins is private" is_private .zsh_plugins
 check "the summary shows a good step" says "ok       mise tools"
+commit_in plugins/zsh-autosuggestions.git new-file new
 run update
 check "a second update works" is_status 0
+check "a zsh plugin is updated" test -f "${HOME}/.zsh_plugins/zsh-autosuggestions/new-file"
 
-commit_in_origin packages/fedora.txt new-package
+commit_in origin.git packages/fedora.txt new-package
+echo mine >"${HOME}/.dotfiles/untracked"
 rm "${HOME}/calls"
 run update
-check "update pulls the repository and uses its new version" grep -q "traceroute zsh new-package" "${HOME}/calls"
+check "an untracked file does not stop the pull" says "ok       repository"
+check "update pulls the repository and uses its new lists" grep -q "traceroute zsh new-package" "${HOME}/calls"
 check "the update starts again only once" test "$(grep -c 'dnf upgrade' "${HOME}/calls")" == 1
 
-commit_in_origin packages/fedora.txt other-package
+# Only a new start of the command can use a change of its own code.
+git clone --quiet "${WORK_PATH}/origin.git" "${HOME}/work"
+sed 's/^  update) update_all ;;$/  update) echo "the new command" ;;/' \
+  "${HOME}/.dotfiles/bin/dotfiles" >"${HOME}/work/bin/dotfiles"
+git -C "${HOME}/work" commit --quiet --all --message "new command"
+git -C "${HOME}/work" push --quiet
+run update
+check "the new version of the command does the update" says "the new command"
+git -C "${HOME}/work" revert --no-edit HEAD >/dev/null
+git -C "${HOME}/work" push --quiet
+rm -rf "${HOME}/work"
+git -C "${HOME}/.dotfiles" pull --quiet
+
+commit_in origin.git packages/fedora.txt other-package
 echo "# mine" >>"${HOME}/.dotfiles/packages/common.txt"
 run update
 check "changes not committed are not an error" is_status 0
@@ -253,6 +274,11 @@ git -C "${HOME}/.dotfiles" stash --quiet
 git -C "${HOME}/.dotfiles" switch --quiet --create work
 run update
 check "a branch is not pulled" says "skipped  repository: not on the branch main"
+git -C "${HOME}/.dotfiles" switch --quiet main
+git -C "${HOME}/.dotfiles" commit --quiet --allow-empty --message local
+run update
+check "a pull never makes a merge" says "FAILED   repository"
+check "the local commit stays" test "$(git -C "${HOME}/.dotfiles" log -1 --format=%s)" == local
 
 new_computer "${FEDORA[@]}"
 mv "${WORK_PATH}/origin.git" "${WORK_PATH}/away.git"
@@ -273,6 +299,11 @@ check "the tools are updated after an installation that fails" is_called "mise u
 check "the summary shows the mise tools that fail" says "FAILED   mise tools"
 
 new_computer "${FEDORA[@]}"
+FAILS="mise upgrade"
+run update
+check "the summary shows an update of the tools that fails" says "FAILED   mise tools"
+
+new_computer "${FEDORA[@]}"
 mkdir -p "${HOME}/.config/zsh"
 mv "${WORK_PATH}/plugins/zsh-autosuggestions.git" "${WORK_PATH}/plugin.git"
 run update
@@ -280,6 +311,11 @@ mv "${WORK_PATH}/plugin.git" "${WORK_PATH}/plugins/zsh-autosuggestions.git"
 check "the summary shows the links that fail" says "FAILED   links"
 check "the summary shows the plugins that fail" says "FAILED   zsh plugins"
 check "a plugin that fails does not stop the others" test -d "${HOME}/.zsh_plugins/zsh-syntax-highlighting"
+run update
+mv "${WORK_PATH}/plugins/zsh-autosuggestions.git" "${WORK_PATH}/plugin.git"
+run update
+mv "${WORK_PATH}/plugin.git" "${WORK_PATH}/plugins/zsh-autosuggestions.git"
+check "the summary shows an update of a plugin that fails" says "FAILED   zsh plugins"
 
 # A job of its own (set -m): SIGINT goes only to the update, not to this test.
 for command in "dnf upgrade" "mise install"; do
@@ -310,6 +346,10 @@ SYSTEM=Darwin
 new_computer "${MACOS[@]}"
 run update
 check "update works on macOS" is_status 0
+check "brew is updated" is_called "brew update"
+check "the packages of brew are updated" is_called "brew upgrade"
+check "the config of docker is created" is_content .docker/config.json "{}"
+check "the folder of docker is private" is_private .docker
 check "the packages of macOS are installed" is_called "brew install git micro mise ncdu nmap starship xmlstarlet btop colima docker docker-buildx docker-compose docker-credential-helper ghostty mole wizcli"
 check "docker finds the plugins of brew" is_called "plutil -replace cliPluginsExtraDirs -json [\"/brew/lib/docker/cli-plugins\"] ${HOME}/.docker/config.json"
 check "the machine of colima is created" is_called "colima start --vm-type vz --vz-rosetta --cpu 4 --memory 4 --disk 100"
