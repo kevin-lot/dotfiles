@@ -1,0 +1,11 @@
+root = true
+
+# The scripts have no extension: shfmt reads these options for them.
+[{bin,tests}/*]
+binary_next_line = true
+charset = utf-8
+end_of_line = lf
+indent_size = 2
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true

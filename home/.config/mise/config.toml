@@ -7,7 +7,8 @@ aws-cli = { version = "latest", symlink_bins = "true" }
 bat = "latest"
 # On macOS, brew installs it: this source has no macOS binary.
 btop = { version = "latest", os = ["linux"] }
-# mise installs it before the cargo tools: they then need no compilation.
+# With it, mise downloads the binary of a cargo tool, when there is one. Else mise
+# compiles the tool.
 cargo-binstall = "latest"
 "cargo:cargo-cache" = "latest"
 "cargo:cargo-lambda" = "latest"

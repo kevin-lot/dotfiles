@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#
+# Remove all the containers and images, the unused networks and the dangling
+# build cache of podman, then of docker. It skips the one that is not installed.
+# Destructive: read it before you run it.
+
+set -o errexit -o nounset -o pipefail
+
+#######################################
+# Clean one container engine, and show each command.
+# Arguments:
+#   The command of the engine.
+#######################################
+clean() {
+  local containers engine="$1"
+
+  set -o xtrace
+  containers="$("${engine}" ps --all --quiet)"
+  # rm fails on an empty list: skip it when there is no container.
+  # shellcheck disable=SC2086 # one argument per id: the split is wanted
+  [[ -z "${containers}" ]] || "${engine}" rm --force ${containers}
+  # No container is left: this removes all the images.
+  "${engine}" image prune --all --force
+  # Networks and dangling build cache only: the build cache in use stays for
+  # the next builds.
+  "${engine}" system prune --force
+}
+
+main() {
+  local engine exit_code=0 found="" status
+
+  for engine in podman docker; do
+    if ! command -v "${engine}" >/dev/null; then
+      continue
+    fi
+    found=1
+    # A failure of podman does not stop docker. Not in a condition: bash then
+    # turns off errexit in the function.
+    set +o errexit
+    (
+      set -o errexit
+      clean "${engine}"
+    )
+    status=$?
+    set -o errexit
+    if ((status != 0)); then
+      echo "${engine} is not clean." >&2
+      exit_code=1
+    fi
+  done
+  if [[ -z "${found}" ]]; then
+    echo "podman and docker are not installed." >&2
+    exit_code=1
+  fi
+  exit "${exit_code}"
+}
+
+main "$@"

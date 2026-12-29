@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# Show most of the files that were changed or added between two btrfs
+# snapshots. Renames and deletions are not shown.
+#
+# Author: http://serverfault.com/users/96883/artfulrobot
+# Read the limits on:
+# http://serverfault.com/questions/399894/does-btrfs-have-an-efficient-way-to-compare-snapshots
+#
+# btrfs send is the best way to do this long term, but as of kernel 3.14,
+# btrfs send cannot send only a list of changed files without scanning and
+# sending all the changed data blocks along.
+
+set -o errexit -o nounset -o pipefail
+
+#######################################
+# Show an error and the usage, then exit.
+# Arguments:
+#   The error message.
+# Outputs:
+#   Writes the error and the usage to stderr.
+#######################################
+usage() {
+  echo "$*" >&2
+  echo "Usage: $0 <older-snapshot> <newer-snapshot>" >&2
+  exit 1
+}
+
+main() {
+  local snapshot_old snapshot_new old_transid
+
+  (($# == 2)) || usage "Incorrect invocation"
+  snapshot_old="$1"
+  snapshot_new="$2"
+
+  [[ -d "${snapshot_old}" ]] || usage "${snapshot_old} does not exist"
+  [[ -d "${snapshot_new}" ]] || usage "${snapshot_new} does not exist"
+
+  old_transid="$(btrfs subvolume find-new "${snapshot_old}" 9999999)"
+  old_transid="${old_transid#transid marker was }"
+  # A generation is a number greater than 0.
+  [[ "${old_transid}" =~ ^[1-9][0-9]*$ ]] \
+    || usage "Failed to find generation for ${snapshot_old}"
+
+  btrfs subvolume find-new "${snapshot_new}" "${old_transid}" \
+    | sed '$d' \
+    | cut --fields=17- --delimiter=' ' \
+    | sort --unique
+}
+
+main "$@"
