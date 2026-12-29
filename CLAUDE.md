@@ -5,7 +5,8 @@ Personal config, symlinked into `~/.config` and `~/.claude` by `dotfiles link`.
 - `home/` — the same tree as the home folder: `home/.config/zsh` is linked to `~/.config/zsh`.
 - New tool: add `home/.config/<tool>` and its line in `LINKS` of `bin/dotfiles`.
 - `packages/` — the packages of dnf and brew, one name per line.
-- `bin/` — the commands, on the `PATH`. macOS runs them with bash 3.2.
+- `bin/` — the commands, on the `PATH`. They must run with bash 3.2: a new Mac has no other bash
+  before the first `dotfiles update`.
 - The scripts follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html):
   one executable per file, no extension.
 - Before a commit, `mise run check` must pass: shellcheck, shfmt, then the tests of `tests/`.
