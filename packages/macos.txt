@@ -1,10 +1,11 @@
 # Installed with brew, with common.txt.
-# macOS has bash 3.2 and the BSD tools. These four give the versions of Linux, and
-# zshrc.paths puts the GNU tools on the PATH.
+# macOS has bash 3.2 and the BSD tools. These five give the versions of Linux, and
+# zshrc.paths puts the GNU tools and util-linux (column) on the PATH.
 bash
 coreutils
 findutils
 gnu-sed
+util-linux
 # On Linux, mise installs btop: its source for mise has no macOS binary.
 btop
 # The docker engine runs in the virtual machine of colima: docker is only the CLI.
