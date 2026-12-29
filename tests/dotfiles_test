@@ -318,17 +318,22 @@ mv "${WORK_PATH}/plugin.git" "${WORK_PATH}/plugins/zsh-autosuggestions.git"
 check "the summary shows an update of a plugin that fails" says "FAILED   zsh plugins"
 
 # A job of its own (set -m): SIGINT goes only to the update, not to this test.
-for command in "dnf upgrade" "mise install"; do
-  new_computer "${FEDORA[@]}"
-  set -m
-  status=0
-  INTERRUPTS="${command}" "${HOME}/.dotfiles/bin/dotfiles" update >"${HOME}/output" 2>&1 &
-  wait $! || status=$?
-  set +m
-  output="$(cat "${HOME}/output")"
-  check "Ctrl-C during ${command} stops the update" is_status 130
-  check "nothing runs after Ctrl-C during ${command}" is_not_called "mise upgrade"
-done
+# In the background, the shell ignores SIGINT, and bash cannot change that.
+if bash -c 'trap "exit 0" INT; kill -INT $$; exit 1'; then
+  for command in "dnf upgrade" "mise install"; do
+    new_computer "${FEDORA[@]}"
+    set -m
+    status=0
+    INTERRUPTS="${command}" "${HOME}/.dotfiles/bin/dotfiles" update >"${HOME}/output" 2>&1 &
+    wait $! || status=$?
+    set +m
+    output="$(cat "${HOME}/output")"
+    check "Ctrl-C during ${command} stops the update" is_status 130
+    check "nothing runs after Ctrl-C during ${command}" is_not_called "mise upgrade"
+  done
+else
+  echo "skipped: Ctrl-C, because this shell ignores SIGINT"
+fi
 
 new_computer "${FEDORA[@]}"
 mv "${HOME}/.dotfiles/packages/common.txt" "${HOME}/common.txt"
