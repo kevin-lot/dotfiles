@@ -225,7 +225,7 @@ check "update works on Fedora" is_status 0
 check "copr is enabled" is_called "dnf copr --assumeyes enable jdxcode/mise"
 check "copr is enabled for starship" is_called "dnf copr --assumeyes enable atim/starship"
 check "the packages are updated" is_called "dnf upgrade --assumeyes --refresh"
-check "the packages of the two lists are installed" is_called "dnf install --assumeyes git micro mise ncdu nmap starship xmlstarlet automake dconf-editor gcc gcc-c++ gparted kernel-devel lsd make niri noctalia podman rpi-imager terminator traceroute zsh"
+check "the packages of the two lists are installed" is_called "dnf install --assumeyes git micro mise ncdu nmap starship xmlstarlet automake dconf-editor gcc gcc-c++ gparted kernel-devel make niri noctalia podman rpi-imager terminator traceroute zsh"
 check "flatpak is updated" is_called "flatpak update --assumeyes --noninteractive"
 check "brew is not used on Fedora" is_not_called "brew"
 check "update links the configurations" is_linked .config/mise/config.toml

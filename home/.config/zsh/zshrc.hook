@@ -1,7 +1,11 @@
 autoload -Uz add-zsh-hook
 _mise_idiomatic_hint() {
-    if [[ -f providers.tf || -f provider.tf ]]; then echo "mise: idiomatic_version_file_enable_tools for terraform should be enabled"; fi
-    if [[ -f .nvmrc ]]; then echo "mise: idiomatic_version_file_enable_tools for node should be enabled"; fi
+    local tool=""
+    if [[ -f providers.tf || -f provider.tf ]]; then tool="terraform"; fi
+    if [[ -f .nvmrc ]]; then tool="node"; fi
+    if [[ -z "$tool" ]]; then return; fi
+    if [[ "$(mise settings get idiomatic_version_file_enable_tools 2>/dev/null)" == *"\"$tool\""* ]]; then return; fi
+    echo "mise: idiomatic_version_file_enable_tools for $tool should be enabled"
 }
 add-zsh-hook chpwd _mise_idiomatic_hint
 # also check the directory the shell starts in
