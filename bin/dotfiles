@@ -2,10 +2,16 @@
 #
 # Set up my machines from ~/.dotfiles. It also runs with the bash 3.2 of macOS.
 
+# run_step calls the functions of the steps by their name.
+# shellcheck disable=SC2329
+
 set -o errexit -o nounset -o pipefail
 
+readonly REPO_PATH="${HOME}/.dotfiles"
 # It has the same tree as the home folder.
-readonly SOURCE_PATH="${HOME}/.dotfiles/home"
+readonly SOURCE_PATH="${REPO_PATH}/home"
+readonly PACKAGES_PATH="${REPO_PATH}/packages"
+readonly ZSH_PLUGINS_PATH="${HOME}/.zsh_plugins"
 readonly ZSHRC_LINE='source ~/.config/zsh/zshrc.main'
 # Each link: the same path in home/ and in the home folder. Not the full .claude
 # or .config: other programs write their files there.
@@ -21,14 +27,23 @@ readonly LINKS=(
   .config/lazygit
   .config/lsd
   .config/micro
+  .config/mise/config.toml
   .config/niri
   .config/noctalia
   .config/starship.toml
   .config/terminator
   .config/zsh
 )
+# zshrc.main loads them.
+readonly ZSH_PLUGINS=(
+  https://github.com/zsh-users/zsh-autosuggestions.git
+  https://github.com/zsh-users/zsh-syntax-highlighting.git
+  https://github.com/zsh-users/zsh-history-substring-search.git
+)
 
 exit_code=0
+# The result of each step of the update, one per line.
+summary=""
 
 #######################################
 # Print how to use the command.
@@ -40,7 +55,9 @@ usage() {
 Usage: dotfiles <command>
 
 Commands:
-  link    Link each configuration to its place in the home folder.
+  link      Link each configuration to its place in the home folder.
+  update    Install and update this computer: the repository, the packages, the
+            links, the mise tools and the zsh plugins.
 EOF
 }
 
@@ -116,6 +133,258 @@ link_all() {
   create_zshrc
 }
 
+#######################################
+# Stop the step when a command that it needs is not installed.
+# Arguments:
+#   The command.
+#######################################
+require() {
+  if ! command -v "$1" >/dev/null; then
+    echo "$1 is not installed." >&2
+    exit 1
+  fi
+}
+
+#######################################
+# Run one step of the update. A step that fails does not stop the next ones.
+# Do not call it in a condition: bash then turns off errexit in the step.
+# Globals:
+#   exit_code
+#   summary
+# Arguments:
+#   The name of the step.
+#   Its function.
+#######################################
+run_step() {
+  local status
+
+  echo
+  echo "== $1"
+  set +o errexit
+  (
+    set -o errexit
+    # A subshell does not keep the trap of update_all.
+    trap 'exit 130' INT
+    "$2"
+  )
+  status=$?
+  set -o errexit
+  if ((status == 0)); then
+    summary="${summary}ok       $1"$'\n'
+    return
+  fi
+  summary="${summary}FAILED   $1"$'\n'
+  exit_code=1
+}
+
+#######################################
+# Tell why the repository cannot be pulled now, if there is a reason.
+# Outputs:
+#   Writes the reason to stdout.
+#######################################
+pull_blocker() {
+  if [[ "$(git -C "${REPO_PATH}" branch --show-current)" != main ]]; then
+    echo "not on the branch main"
+    return
+  fi
+  if [[ -n "$(git -C "${REPO_PATH}" status --porcelain --untracked-files=no)" ]]; then
+    echo "changes not committed"
+  fi
+}
+
+pull_repository() {
+  git -C "${REPO_PATH}" pull --quiet --ff-only
+}
+
+#######################################
+# Update the repository. When it brings a new version, start the update again
+# with the new version of this command.
+# Globals:
+#   summary
+#######################################
+update_repository() {
+  local blocker new_commit old_commit
+
+  if ! command -v git >/dev/null; then
+    summary="${summary}skipped  repository: git is not installed"$'\n'
+    return
+  fi
+  blocker="$(pull_blocker)"
+  if [[ -n "${blocker}" ]]; then
+    summary="${summary}skipped  repository: ${blocker}"$'\n'
+    return
+  fi
+  old_commit="$(git -C "${REPO_PATH}" rev-parse HEAD)"
+  run_step "repository" pull_repository
+  new_commit="$(git -C "${REPO_PATH}" rev-parse HEAD)"
+  if [[ "${new_commit}" != "${old_commit}" ]]; then
+    exec "${REPO_PATH}/bin/dotfiles" update
+  fi
+}
+
+#######################################
+# Print the packages of a list, without its comments and its blank lines.
+# Globals:
+#   PACKAGES_PATH
+# Arguments:
+#   The names of the lists.
+# Outputs:
+#   Writes one package per line to stdout.
+#######################################
+list_packages() {
+  local list
+
+  for list in "$@"; do
+    sed -e '/^#/d' -e '/^$/d' "${PACKAGES_PATH}/${list}.txt" || return
+  done
+}
+
+update_dnf_packages() {
+  local packages
+
+  packages="$(list_packages common fedora)"
+  sudo dnf copr --assumeyes enable jdxcode/mise
+  sudo dnf copr --assumeyes enable atim/starship
+  # --refresh: also for the packages of copr.
+  sudo dnf upgrade --assumeyes --refresh
+  # shellcheck disable=SC2086 # one argument per package: the split is wanted
+  sudo dnf install --assumeyes ${packages}
+}
+
+update_flatpak_packages() {
+  require flatpak
+  # No sudo: it updates the installations of the system and of the user.
+  flatpak update --assumeyes --noninteractive
+}
+
+update_brew_packages() {
+  local packages
+
+  require brew
+  packages="$(list_packages common macos)"
+  brew update
+  brew upgrade
+  # shellcheck disable=SC2086 # one argument per package: the split is wanted
+  brew install ${packages}
+}
+
+#######################################
+# Point docker to the compose and buildx plugins of brew: it only looks in
+# ~/.docker/cli-plugins.
+#######################################
+configure_docker() {
+  local config_path="${HOME}/.docker/config.json"
+
+  require brew
+  [[ -d "${HOME}/.docker" ]] || install -d -m 700 "${HOME}/.docker"
+  [[ -s "${config_path}" ]] || echo '{}' >"${config_path}"
+  # plutil, a tool of macOS, keeps the other keys: auths, credsStore...
+  plutil -replace cliPluginsExtraDirs \
+    -json "[\"$(brew --prefix)/lib/docker/cli-plugins\"]" "${config_path}"
+}
+
+#######################################
+# Run the docker engine in the virtual machine of colima, now and at login.
+#######################################
+start_colima() {
+  local machines
+
+  require colima
+  # An error can only mean that there is no machine yet.
+  machines="$(colima list --json)" || machines=""
+  # The first time: create the machine, then stop it, so that brew services
+  # owns it. vz and rosetta: for the amd64 images.
+  if [[ "${machines}" != *'"default"'* ]]; then
+    colima start --vm-type vz --vz-rosetta --cpu 4 --memory 4 --disk 100
+    colima stop
+  fi
+  brew services start colima
+}
+
+#######################################
+# Install the missing mise tools and update the others. A tool that fails does
+# not stop the others.
+#######################################
+update_mise_tools() {
+  local status=0
+
+  require mise
+  # In the home folder: else mise also takes the tools of the current project.
+  cd "${HOME}"
+  mise install --yes || status=1
+  mise upgrade --yes || status=1
+  return "${status}"
+}
+
+# Remove the sources of the crates: cargo gets them back when it needs them.
+clean_cargo_cache() {
+  require mise
+  cd "${HOME}"
+  mise exec -- cargo cache --autoclean
+}
+
+#######################################
+# Clone the missing zsh plugins and update the others. A plugin that fails does
+# not stop the others.
+# Globals:
+#   ZSH_PLUGINS
+#   ZSH_PLUGINS_PATH
+#######################################
+update_zsh_plugins() {
+  local plugin_path status=0 url
+
+  require git
+  [[ -d "${ZSH_PLUGINS_PATH}" ]] || install -d -m 700 "${ZSH_PLUGINS_PATH}"
+  for url in "${ZSH_PLUGINS[@]}"; do
+    plugin_path="${ZSH_PLUGINS_PATH}/$(basename "${url}" .git)"
+    if [[ -d "${plugin_path}/.git" ]]; then
+      git -C "${plugin_path}" pull --quiet --ff-only || status=1
+    else
+      git clone --quiet "${url}" "${plugin_path}" || status=1
+    fi
+  done
+  return "${status}"
+}
+
+link_step() {
+  # Without the failures of the steps before.
+  exit_code=0
+  link_all
+  return "${exit_code}"
+}
+
+#######################################
+# Install and update this computer, then show the result of each step.
+# Globals:
+#   summary
+# Outputs:
+#   Writes the results to stdout.
+#######################################
+update_all() {
+  # Some tools catch Ctrl-C and end with a normal error: without the trap, the
+  # next step then starts.
+  trap 'exit 130' INT
+  update_repository
+  if [[ "$(uname -s)" == Darwin ]]; then
+    run_step "brew packages" update_brew_packages
+    run_step "docker" configure_docker
+    run_step "colima" start_colima
+  elif command -v dnf >/dev/null; then
+    run_step "dnf packages" update_dnf_packages
+    run_step "flatpak packages" update_flatpak_packages
+  else
+    summary="${summary}skipped  packages: no list for this system"$'\n'
+  fi
+  run_step "links" link_step
+  run_step "mise tools" update_mise_tools
+  run_step "cargo cache" clean_cargo_cache
+  run_step "zsh plugins" update_zsh_plugins
+
+  echo
+  echo "== summary"
+  printf '%s' "${summary}"
+}
+
 main() {
   if (($# != 1)); then
     usage >&2
@@ -123,6 +392,7 @@ main() {
   fi
   case "$1" in
   link) link_all ;;
+  update) update_all ;;
   -h | --help) usage ;;
   *)
     usage >&2

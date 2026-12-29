@@ -1,0 +1,8 @@
+# Installed on each computer.
+git
+micro
+mise
+ncdu
+nmap
+starship
+xmlstarlet
