@@ -15,10 +15,15 @@ clean() {
   local containers engine="$1"
 
   set -o xtrace
-  containers="$("${engine}" ps --all --quiet)"
-  # rm fails on an empty list: skip it when there is no container.
-  # shellcheck disable=SC2086 # one argument per id: the split is wanted
-  [[ -z "${containers}" ]] || "${engine}" rm --force ${containers}
+  if [[ "${engine}" == podman ]]; then
+    # --all removes the pods too: rm refuses the id of a pod's own container.
+    podman rm --all --force
+  else
+    # docker has no --all, and its rm fails on an empty list.
+    containers="$("${engine}" ps --all --quiet)"
+    # shellcheck disable=SC2086 # one argument per id: the split is wanted
+    [[ -z "${containers}" ]] || "${engine}" rm --force ${containers}
+  fi
   # No container is left: this removes all the images.
   "${engine}" image prune --all --force
   # Networks and dangling build cache only: the build cache in use stays for
@@ -39,10 +44,15 @@ main() {
     set +o errexit
     (
       set -o errexit
+      # Some engines catch Ctrl-C and only fail: stop all, not this engine only.
+      trap 'exit 130' INT
       clean "${engine}"
     )
     status=$?
     set -o errexit
+    if ((status == 130)); then
+      exit 130
+    fi
     if ((status != 0)); then
       echo "${engine} is not clean." >&2
       exit_code=1

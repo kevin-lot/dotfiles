@@ -13,6 +13,9 @@ trap 'rm -rf "${WORK_PATH}"' EXIT
 failures=0
 status=0
 output=""
+CONTAINERS=""
+FAILS=""
+INTERRUPTS=""
 
 # The real podman and docker must never run: PATH has only these commands.
 mkdir "${WORK_PATH}/real"
@@ -24,11 +27,17 @@ cat >"${WORK_PATH}/engine" <<'EOF'
 name="${0##*/}"
 echo "${name} $*" >>"${CALLS}"
 [[ "$1" != ps ]] || printf '%s' "${CONTAINERS}"
+# Ctrl-C sends SIGINT to all the processes, and some tools catch it.
+if [[ -n "${INTERRUPTS}" && "${name} $*" == "${INTERRUPTS}"* ]]; then
+  trap 'exit 1' INT
+  kill -INT 0
+fi
 [[ -z "${FAILS}" || "${name} $*" != "${FAILS}"* ]]
 EOF
 chmod +x "${WORK_PATH}/engine"
 
 # Run the command with some engines, and keep its output, status and calls.
+# A job of its own (set -m): SIGINT goes only to the command, not to this test.
 run() {
   local engine engines_path
 
@@ -38,8 +47,13 @@ run() {
   done
   : >"${WORK_PATH}/calls"
   status=0
-  output="$(CALLS="${WORK_PATH}/calls" CONTAINERS="${CONTAINERS:-}" FAILS="${FAILS:-}" \
-    PATH="${engines_path}:${WORK_PATH}/real" "${REPO_PATH}/bin/docker_clean" 2>&1)" || status=$?
+  set -m
+  CALLS="${WORK_PATH}/calls" CONTAINERS="${CONTAINERS}" FAILS="${FAILS}" INTERRUPTS="${INTERRUPTS}" \
+    PATH="${engines_path}:${WORK_PATH}/real" "${REPO_PATH}/bin/docker_clean" \
+    >"${WORK_PATH}/output" 2>&1 &
+  wait $! || status=$?
+  set +m
+  output="$(cat "${WORK_PATH}/output")"
 }
 
 # Check a condition: a description, then a command.
@@ -58,13 +72,18 @@ is_status() { [[ "${status}" == "$1" ]]; }
 says() { [[ "${output}" == *"$1"* ]]; }
 calls_are() { [[ "$(cat "${WORK_PATH}/calls")" == "$1" ]]; }
 
-CONTAINERS=$'one\ntwo\n'
 run podman
-check "podman is cleaned" calls_are "podman ps --all --quiet
-podman rm --force one two
+check "podman is cleaned, with its pods" calls_are "podman rm --all --force
 podman image prune --all --force
 podman system prune --force"
 check "podman alone is enough" is_status 0
+
+CONTAINERS=$'one\ntwo\n'
+run docker
+check "docker is cleaned" calls_are "docker ps --all --quiet
+docker rm --force one two
+docker image prune --all --force
+docker system prune --force"
 
 CONTAINERS=""
 run docker
@@ -74,22 +93,34 @@ docker system prune --force"
 check "docker alone is enough" is_status 0
 
 run docker podman
-check "podman is cleaned before docker" calls_are "podman ps --all --quiet
+check "podman is cleaned before docker" calls_are "podman rm --all --force
 podman image prune --all --force
 podman system prune --force
 docker ps --all --quiet
 docker image prune --all --force
 docker system prune --force"
 
-FAILS="podman ps"
+FAILS="podman rm"
 run podman docker
-check "a failure of podman stops podman, not docker" calls_are "podman ps --all --quiet
+check "a failure of podman stops podman, not docker" calls_are "podman rm --all --force
 docker ps --all --quiet
 docker image prune --all --force
 docker system prune --force"
 check "a failure of podman makes the command fail" is_status 1
 check "the message names podman" says "podman is not clean."
 FAILS=""
+
+# In the background, the shell ignores SIGINT, and bash cannot change that.
+if bash -c 'trap "exit 0" INT; kill -INT $$; exit 1'; then
+  INTERRUPTS="podman image"
+  run podman docker
+  check "Ctrl-C stops all: docker is not cleaned" calls_are "podman rm --all --force
+podman image prune --all --force"
+  check "Ctrl-C gives the status 130" is_status 130
+  INTERRUPTS=""
+else
+  echo "skipped: Ctrl-C, because this shell ignores SIGINT"
+fi
 
 run
 check "no engine makes the command fail" is_status 1
