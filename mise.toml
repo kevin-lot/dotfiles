@@ -1,0 +1,19 @@
+# Tool versions of the checks of the scripts. Run them with `mise run check`.
+[tools]
+# Lint of the shell scripts.
+shellcheck = "0.11.0"
+# Format of the shell scripts, with the options of .editorconfig.
+shfmt = "3.15.0"
+
+[tasks.check]
+description = "Lint the shell scripts, check their format and run their tests"
+run = [
+  "shellcheck bin/* tests/* home/.claude/statusline.sh",
+  "shfmt --diff bin tests",
+  "tests/docker_clean_test",
+  "tests/dotfiles_test",
+]
+
+[tasks.format]
+description = "Format the shell scripts with the options of .editorconfig"
+run = "shfmt --write bin tests"
