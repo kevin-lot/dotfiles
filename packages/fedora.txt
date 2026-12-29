@@ -1,0 +1,16 @@
+# Installed with dnf, with common.txt.
+automake
+dconf-editor
+gcc
+gcc-c++
+gparted
+kernel-devel
+lsd
+make
+niri
+noctalia
+podman
+rpi-imager
+terminator
+traceroute
+zsh

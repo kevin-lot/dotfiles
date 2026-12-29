@@ -39,6 +39,34 @@ check() {
   failures=$((failures + 1))
 }
 
+# Start a test of the update: a clone of the repository, and commands that only
+# write their name and their arguments in calls. A command of FAILS fails.
+new_computer() {
+  local command
+
+  new_home
+  rm "${HOME}/.dotfiles"
+  git clone --quiet "${WORK_PATH}/origin.git" "${HOME}/.dotfiles"
+  mkdir "${HOME}/fake"
+  for command in "$@"; do
+    ln -s "${WORK_PATH}/fake_command" "${HOME}/fake/${command}"
+  done
+  PATH="${HOME}/fake:${REAL_PATH}"
+  FAILS=""
+  export FAILS PATH
+}
+
+# Commit a change of a file in the origin of the repository.
+commit_in_origin() {
+  git clone --quiet "${WORK_PATH}/origin.git" "${HOME}/work"
+  echo "$2" >>"${HOME}/work/$1"
+  git -C "${HOME}/work" commit --quiet --all --message change
+  git -C "${HOME}/work" push --quiet
+  rm -rf "${HOME}/work"
+}
+
+is_called() { grep -qxF -e "$1" "${HOME}/calls"; }
+is_not_called() { ! grep -qF -e "$1" "${HOME}/calls"; }
 is_status() { [[ "${status}" == "$1" ]]; }
 is_linked() { [[ "$(readlink "${HOME}/$1")" == "${HOME}/.dotfiles/home/$1" ]]; }
 is_content() { [[ "$(cat "${HOME}/$1")" == "$2" ]]; }
@@ -49,13 +77,15 @@ is_silent() { [[ -z "${output}" ]]; }
 all_configs_are_linked() {
   local config
   for config in "${REPO_PATH}"/home/.[!.]* "${REPO_PATH}"/home/.config/* \
+    "${REPO_PATH}"/home/.config/mise/* \
     "${REPO_PATH}"/home/.claude/{,output-styles/,skills/}*; do
     config="${config#"${REPO_PATH}/home/"}"
     case "${config}" in
     # A file of the macOS Finder.
     .DS_Store) continue ;;
     # The folders that also have files of other programs: their entries are linked.
-    .claude | .claude/output-styles | .claude/skills | .config) continue ;;
+    .claude | .claude/output-styles | .claude/skills) continue ;;
+    .config | .config/mise) continue ;;
     esac
     if ! grep -qxF "  ${config}" "${REPO_PATH}/bin/dotfiles"; then
       echo "no link: home/${config}" >&2
@@ -138,6 +168,132 @@ check "a folder that cannot be created makes the command fail" is_status 1
 check "the message names the link" says "not linked: ${HOME}/.claude/statusline.sh"
 check "the links after the failure are made" is_linked .config/zsh
 check "the zshrc is created after the failure" test -f "${HOME}/.zshrc"
+
+# The update. git is the real one, with local repositories only.
+REAL_PATH="${WORK_PATH}/real"
+mkdir "${REAL_PATH}"
+for tool in basename bash cat chmod cp dirname env git grep install ln mkdir \
+  mktemp mv readlink rm sed; do
+  ln -s "$(command -v "${tool}")" "${REAL_PATH}/${tool}"
+done
+cat >"${WORK_PATH}/fake_command" <<'EOF'
+#!/usr/bin/env bash
+name="${0##*/}"
+if [[ "${name}" == sudo ]]; then
+  exec "$@"
+fi
+echo "${name} $*" >>"${HOME}/calls"
+[[ "${name} $*" != uname* ]] || echo "${SYSTEM}"
+[[ "${name} $*" != "brew --prefix" ]] || echo /brew
+[[ "${name} $*" != "colima list --json" ]] || echo "${MACHINES:-}"
+[[ "${name}" != mise ]] || echo "mise in ${PWD}" >>"${HOME}/calls"
+[[ -z "${FAILS}" || "${name} $*" != "${FAILS}"* ]]
+EOF
+chmod +x "${WORK_PATH}/fake_command"
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="${WORK_PATH}/gitconfig"
+git config --global init.defaultBranch main
+git config --global "url.${WORK_PATH}/plugins/.insteadOf" https://github.com/zsh-users/
+mkdir "${WORK_PATH}/source"
+cp -R "${REPO_PATH}/bin" "${REPO_PATH}/home" "${REPO_PATH}/packages" "${WORK_PATH}/source"
+git init --quiet "${WORK_PATH}/source"
+git -C "${WORK_PATH}/source" add --all --force
+git -C "${WORK_PATH}/source" commit --quiet --message first
+git clone --quiet --bare "${WORK_PATH}/source" "${WORK_PATH}/origin.git"
+for plugin in autosuggestions syntax-highlighting history-substring-search; do
+  git clone --quiet --bare "${WORK_PATH}/source" "${WORK_PATH}/plugins/zsh-${plugin}.git"
+done
+
+readonly FEDORA=(uname dnf flatpak mise sudo)
+readonly MACOS=(uname brew colima mise plutil)
+
+export SYSTEM=Linux
+new_computer "${FEDORA[@]}"
+mkdir "${HOME}/project"
+cd "${HOME}/project"
+run update
+cd "${REPO_PATH}"
+check "update works on Fedora" is_status 0
+check "copr is enabled" is_called "dnf copr --assumeyes enable jdxcode/mise"
+check "the packages are updated" is_called "dnf upgrade --assumeyes --refresh"
+check "the packages of the two lists are installed" is_called "dnf install --assumeyes git micro mise ncdu nmap starship xmlstarlet automake dconf-editor gcc gcc-c++ gparted kernel-devel lsd make niri noctalia podman rpi-imager terminator traceroute zsh"
+check "flatpak is updated" is_called "flatpak update --assumeyes --noninteractive"
+check "brew is not used on Fedora" is_not_called "brew"
+check "update links the configurations" is_linked .config/mise/config.toml
+check "the mise tools are installed" is_called "mise install --yes"
+check "the mise tools are updated" is_called "mise upgrade --yes"
+check "mise runs in the home folder" is_called "mise in ${HOME}"
+check "mise does not run in the current project" is_not_called "mise in ${HOME}/project"
+check "the cargo cache is cleaned" is_called "mise exec -- cargo cache --autoclean"
+check "a zsh plugin is cloned" test -d "${HOME}/.zsh_plugins/zsh-autosuggestions/.git"
+check "the summary shows a good step" says "ok       mise tools"
+run update
+check "a second update works" is_status 0
+
+commit_in_origin packages/fedora.txt new-package
+rm "${HOME}/calls"
+run update
+check "update pulls the repository and uses its new version" grep -q "traceroute zsh new-package" "${HOME}/calls"
+check "the update starts again only once" test "$(grep -c 'dnf upgrade' "${HOME}/calls")" == 1
+
+commit_in_origin packages/fedora.txt other-package
+echo "# mine" >>"${HOME}/.dotfiles/packages/common.txt"
+run update
+check "changes not committed are not an error" is_status 0
+check "the summary tells the changes not committed" says "skipped  repository: changes not committed"
+check "the changes not committed stay" grep -q "# mine" "${HOME}/.dotfiles/packages/common.txt"
+check "the repository is not pulled" is_not_called other-package
+git -C "${HOME}/.dotfiles" stash --quiet
+git -C "${HOME}/.dotfiles" switch --quiet --create work
+run update
+check "a branch is not pulled" says "skipped  repository: not on the branch main"
+
+new_computer "${FEDORA[@]}"
+mv "${WORK_PATH}/origin.git" "${WORK_PATH}/away.git"
+FAILS="dnf upgrade"
+run update
+mv "${WORK_PATH}/away.git" "${WORK_PATH}/origin.git"
+check "a step that fails makes the command fail" is_status 1
+check "the summary shows the pull that fails" says "FAILED   repository"
+check "the summary shows the packages that fail" says "FAILED   dnf packages"
+check "a step stops at its first failure" is_not_called "dnf install"
+check "the next steps run" is_called "mise upgrade --yes"
+check "the links do not take the failure of a step before" says "ok       links"
+
+new_computer "${FEDORA[@]}"
+FAILS="mise install"
+run update
+check "the tools are updated after an installation that fails" is_called "mise upgrade --yes"
+check "the summary shows the mise tools that fail" says "FAILED   mise tools"
+
+new_computer "${FEDORA[@]}"
+mkdir -p "${HOME}/.config/zsh"
+mv "${WORK_PATH}/plugins/zsh-autosuggestions.git" "${WORK_PATH}/plugin.git"
+run update
+mv "${WORK_PATH}/plugin.git" "${WORK_PATH}/plugins/zsh-autosuggestions.git"
+check "the summary shows the links that fail" says "FAILED   links"
+check "the summary shows the plugins that fail" says "FAILED   zsh plugins"
+check "a plugin that fails does not stop the others" test -d "${HOME}/.zsh_plugins/zsh-syntax-highlighting"
+
+new_computer uname
+run update
+check "a system without a list is not an error of the packages" says "skipped  packages"
+check "a missing mise is named" says "mise is not installed."
+check "a missing mise makes the command fail" is_status 1
+
+SYSTEM=Darwin
+new_computer "${MACOS[@]}"
+run update
+check "update works on macOS" is_status 0
+check "the packages of macOS are installed" is_called "brew install git micro mise ncdu nmap starship xmlstarlet btop colima docker docker-buildx docker-compose docker-credential-helper ghostty mole wizcli"
+check "docker finds the plugins of brew" is_called "plutil -replace cliPluginsExtraDirs -json [\"/brew/lib/docker/cli-plugins\"] ${HOME}/.docker/config.json"
+check "the machine of colima is created" is_called "colima start --vm-type vz --vz-rosetta --cpu 4 --memory 4 --disk 100"
+check "colima starts at login" is_called "brew services start colima"
+rm "${HOME}/calls"
+export MACHINES='{"name":"default"}'
+run update
+check "the machine of colima is created only once" is_not_called "colima start"
 
 if ((failures > 0)); then
   echo "${failures} failed" >&2

@@ -1,0 +1,22 @@
+# mise: activate tools and their versions
+# sourced first by zshrc.main: paths, aliases and completions are guarded on
+# tools mise installs
+
+# return 1: not listed in LOADED when mise is missing
+(( $+commands[mise] )) || return 1
+
+# keep this activation order
+eval "$(mise activate zsh --shims)"
+eval "$(mise activate zsh)"
+# apply now instead of at first prompt: tools are needed by the next sourced
+# files
+eval "$(mise hook-env --shell zsh)"
+rehash
+
+# export once so mise, its shims and child processes (e.g. Claude Code) all
+# inherit it
+if [[ $OSTYPE == darwin* && -z $MISE_GITHUB_TOKEN ]] \
+  && (( $+commands[gh] )); then
+  MISE_GITHUB_TOKEN="$(gh auth token 2>/dev/null)" \
+    && export MISE_GITHUB_TOKEN || unset MISE_GITHUB_TOKEN
+fi
