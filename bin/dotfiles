@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+#
+# Set up my machines from ~/.dotfiles. It also runs with the bash 3.2 of macOS.
+
+set -o errexit -o nounset -o pipefail
+
+# It has the same tree as the home folder.
+readonly SOURCE_PATH="${HOME}/.dotfiles/home"
+readonly ZSHRC_LINE='source ~/.config/zsh/zshrc.main'
+# Each link: the same path in home/ and in the home folder. Not the full .claude
+# or .config: other programs write their files there.
+readonly LINKS=(
+  .claude/output-styles/k-direct.md
+  .claude/skills/k-concept-refactor
+  .claude/skills/k-loop-review
+  .claude/skills/k-security-audit
+  .claude/statusline.sh
+  .config/btop
+  .config/fontconfig
+  .config/git
+  .config/lazygit
+  .config/lsd
+  .config/micro
+  .config/niri
+  .config/noctalia
+  .config/starship.toml
+  .config/terminator
+  .config/zsh
+)
+
+exit_code=0
+
+#######################################
+# Print how to use the command.
+# Outputs:
+#   Writes the usage to stdout.
+#######################################
+usage() {
+  cat <<'EOF'
+Usage: dotfiles <command>
+
+Commands:
+  link    Link each configuration to its place in the home folder.
+EOF
+}
+
+#######################################
+# Report a problem. The next steps still run, and the command fails at its end.
+# Globals:
+#   exit_code
+# Arguments:
+#   The message.
+# Outputs:
+#   Writes the message to stderr.
+#######################################
+report() {
+  echo "$1" >&2
+  exit_code=1
+}
+
+#######################################
+# Link one configuration. A file or a folder that is not a link stays.
+# Globals:
+#   SOURCE_PATH
+# Arguments:
+#   The path of the configuration, in home/ and in the home folder.
+#######################################
+link_config() {
+  local source="${SOURCE_PATH}/$1"
+  local target="${HOME}/$1"
+
+  if [[ ! -e "${source}" ]]; then
+    report "not linked: ${source} does not exist."
+    return
+  fi
+  if [[ -e "${target}" && ! -L "${target}" ]]; then
+    report "not linked: ${target} is not a link. Move it, then run dotfiles link again."
+    return
+  fi
+
+  # Short options: macOS has no long ones.
+  if ! mkdir -p "$(dirname "${target}")" || ! ln -sfn "${source}" "${target}"; then
+    report "not linked: ${target} cannot be created."
+  fi
+}
+
+#######################################
+# Make ~/.zshrc load the zsh configuration. It is a plain file, not a link:
+# some installers add their own lines to it. An existing file stays as it is.
+# Globals:
+#   ZSHRC_LINE
+#######################################
+create_zshrc() {
+  local zshrc_path="${HOME}/.zshrc"
+
+  if [[ ! -e "${zshrc_path}" && ! -L "${zshrc_path}" ]]; then
+    echo "${ZSHRC_LINE}" >"${zshrc_path}"
+    return
+  fi
+  if ! grep -qs '^[^#]*zsh/zshrc\.main' "${zshrc_path}"; then
+    report "not loaded: ${zshrc_path} does not load the zsh configuration. It must have this line: ${ZSHRC_LINE}"
+  fi
+}
+
+#######################################
+# Link all the configurations.
+# Globals:
+#   LINKS
+#######################################
+link_all() {
+  local link
+
+  for link in "${LINKS[@]}"; do
+    link_config "${link}"
+  done
+  create_zshrc
+}
+
+main() {
+  if (($# != 1)); then
+    usage >&2
+    exit 2
+  fi
+  case "$1" in
+  link) link_all ;;
+  -h | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+  esac
+  exit "${exit_code}"
+}
+
+main "$@"

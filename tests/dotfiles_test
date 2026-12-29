@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+#
+# Test bin/dotfiles. Each test has its own temporary home folder.
+
+set -o errexit -o nounset -o pipefail
+
+REPO_PATH="$(cd "$(dirname "$0")/.." && pwd)"
+readonly REPO_PATH
+WORK_PATH="$(mktemp -d)"
+readonly WORK_PATH
+trap 'rm -rf "${WORK_PATH}"' EXIT
+
+failures=0
+status=0
+output=""
+
+# Start a test in an empty home folder.
+new_home() {
+  HOME="$(mktemp -d "${WORK_PATH}/home.XXXXXX")"
+  export HOME
+  ln -s "${REPO_PATH}" "${HOME}/.dotfiles"
+}
+
+# Run the command, and keep its output and its status.
+run() {
+  status=0
+  output="$("${HOME}/.dotfiles/bin/dotfiles" "$@" 2>&1)" || status=$?
+}
+
+# Check a condition: a description, then a command.
+check() {
+  local description="$1"
+  shift
+  if "$@"; then
+    echo "ok: ${description}"
+    return
+  fi
+  echo "FAILED: ${description} (status ${status}, output: ${output})" >&2
+  failures=$((failures + 1))
+}
+
+is_status() { [[ "${status}" == "$1" ]]; }
+is_linked() { [[ "$(readlink "${HOME}/$1")" == "${HOME}/.dotfiles/home/$1" ]]; }
+is_content() { [[ "$(cat "${HOME}/$1")" == "$2" ]]; }
+says() { [[ "${output}" == *"$1"* ]]; }
+is_silent() { [[ -z "${output}" ]]; }
+
+# Each configuration of home/ has a link.
+all_configs_are_linked() {
+  local config
+  for config in "${REPO_PATH}"/home/.[!.]* "${REPO_PATH}"/home/.config/* \
+    "${REPO_PATH}"/home/.claude/{,output-styles/,skills/}*; do
+    config="${config#"${REPO_PATH}/home/"}"
+    case "${config}" in
+    # A file of the macOS Finder.
+    .DS_Store) continue ;;
+    # The folders that also have files of other programs: their entries are linked.
+    .claude | .claude/output-styles | .claude/skills | .config) continue ;;
+    esac
+    if ! grep -qxF "  ${config}" "${REPO_PATH}/bin/dotfiles"; then
+      echo "no link: home/${config}" >&2
+      return 1
+    fi
+  done
+}
+
+new_home
+run link
+check "link works in an empty home" is_status 0
+check "link says nothing when all is well" is_silent
+check "a folder is linked" is_linked .config/zsh
+check "a file is linked" is_linked .config/starship.toml
+check "a skill is linked" is_linked .claude/skills/k-loop-review
+check "the zshrc is created" is_content .zshrc 'source ~/.config/zsh/zshrc.main'
+run link
+check "a second link works" is_status 0
+check "a second link makes no link in the folder" test ! -e "${HOME}/.config/zsh/zsh"
+check "each configuration has a link" all_configs_are_linked
+
+new_home
+mkdir -p "${HOME}/.config/micro"
+echo mine >"${HOME}/.config/micro/settings.json"
+ln -s /nowhere "${HOME}/.config/btop"
+run link
+check "a real folder makes the command fail" is_status 1
+check "the message names the folder" says "${HOME}/.config/micro is not a link"
+check "the real folder stays" is_content .config/micro/settings.json mine
+check "the next links are made" is_linked .config/zsh
+check "an old link is replaced" is_linked .config/btop
+
+new_home
+echo 'export A=1' >"${HOME}/.zshrc"
+run link
+check "a zshrc without the line makes the command fail" is_status 1
+check "the message gives the line" says 'source ~/.config/zsh/zshrc.main'
+check "the zshrc stays" is_content .zshrc 'export A=1'
+echo '# source ~/.config/zsh/zshrc.main' >"${HOME}/.zshrc"
+run link
+check "a commented line does not count" is_status 1
+echo '  source ~/.config/zsh/zshrc.main' >"${HOME}/.zshrc"
+run link
+check "a zshrc with the line is good" is_status 0
+rm "${HOME}/.zshrc"
+ln -s "${HOME}/nothing" "${HOME}/.zshrc"
+run link
+check "a broken link of the zshrc makes the command fail" is_status 1
+check "nothing is written through the broken link" test ! -e "${HOME}/nothing"
+
+new_home
+rm "${HOME}/.dotfiles"
+mkdir "${HOME}/.dotfiles"
+cp -R "${REPO_PATH}/bin" "${REPO_PATH}/home" "${HOME}/.dotfiles"
+rm -r "${HOME}/.dotfiles/home/.config/btop"
+run link
+check "a missing configuration makes the command fail" is_status 1
+check "the message names the configuration" says "home/.config/btop does not exist"
+check "a missing configuration makes no link" test ! -L "${HOME}/.config/btop"
+check "the links after a missing configuration are made" is_linked .config/zsh
+
+new_home
+run
+check "no command shows the usage and fails" is_status 2
+check "the usage names link" says "  link "
+run unknown
+check "an unknown command fails" is_status 2
+check "an unknown command links nothing" test ! -e "${HOME}/.config"
+run --help
+check "--help works" is_status 0
+check "--help names link" says "  link "
+run link zsh
+check "an argument after link fails" is_status 2
+check "an argument after link links nothing" test ! -e "${HOME}/.config"
+
+new_home
+echo mine >"${HOME}/.claude"
+run link
+check "a folder that cannot be created makes the command fail" is_status 1
+check "the message names the link" says "not linked: ${HOME}/.claude/statusline.sh"
+check "the links after the failure are made" is_linked .config/zsh
+check "the zshrc is created after the failure" test -f "${HOME}/.zshrc"
+
+if ((failures > 0)); then
+  echo "${failures} failed" >&2
+  exit 1
+fi
