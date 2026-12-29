@@ -7,6 +7,12 @@ git clone https://github.com/kevin-lot/dotfiles.git ~/.dotfiles
 ~/.dotfiles/bin/dotfiles update
 ```
 
+On a new Fedora, make zsh your shell, then log out and log in:
+
+```bash
+chsh -s /usr/bin/zsh
+```
+
 The folder must be `~/.dotfiles`: the command and the links use this path. In a new terminal,
 `dotfiles update` is then enough, from any folder. Run it again to update the computer:
 [update.md](update.md) tells what it does.

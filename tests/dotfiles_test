@@ -290,7 +290,12 @@ check "the packages of macOS are installed" is_called "brew install git micro mi
 check "docker finds the plugins of brew" is_called "plutil -replace cliPluginsExtraDirs -json [\"/brew/lib/docker/cli-plugins\"] ${HOME}/.docker/config.json"
 check "the machine of colima is created" is_called "colima start --vm-type vz --vz-rosetta --cpu 4 --memory 4 --disk 100"
 check "colima starts at login" is_called "brew services start colima"
-rm "${HOME}/calls"
+new_computer "${MACOS[@]}"
+FAILS="colima list"
+run update
+check "the machine of colima is created when the list fails" is_called "colima stop"
+check "a list that fails is not an error" says "ok       colima"
+new_computer "${MACOS[@]}"
 export MACHINES='{"name":"default"}'
 run update
 check "the machine of colima is created only once" is_not_called "colima start"

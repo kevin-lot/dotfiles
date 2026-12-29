@@ -288,7 +288,8 @@ start_colima() {
   local machines
 
   require colima
-  machines="$(colima list --json)"
+  # An error can only mean that there is no machine yet.
+  machines="$(colima list --json)" || machines=""
   # The first time: create the machine, then stop it, so that brew services
   # owns it. vz and rosetta: for the amd64 images.
   if [[ "${machines}" != *'"default"'* ]]; then
