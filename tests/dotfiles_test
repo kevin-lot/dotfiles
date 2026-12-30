@@ -355,7 +355,7 @@ check "brew is updated" is_called "brew update"
 check "the packages of brew are updated" is_called "brew upgrade"
 check "the config of docker is created" is_content .docker/config.json "{}"
 check "the folder of docker is private" is_private .docker
-check "the packages of macOS are installed" is_called "brew install git micro mise ncdu nmap starship xmlstarlet bash coreutils findutils gnu-sed btop colima docker docker-buildx docker-compose docker-credential-helper ghostty mole wizcli"
+check "the packages of macOS are installed" is_called "brew install git micro mise ncdu nmap starship xmlstarlet bash coreutils findutils gnu-sed util-linux btop colima docker docker-buildx docker-compose docker-credential-helper ghostty mole wizcli"
 check "docker finds the plugins of brew" is_called "plutil -replace cliPluginsExtraDirs -json [\"/brew/lib/docker/cli-plugins\"] ${HOME}/.docker/config.json"
 check "the machine of colima is created" is_called "colima start --vm-type vz --vz-rosetta --cpu 4 --memory 4 --disk 100"
 check "colima starts at login" is_called "brew services start colima"
