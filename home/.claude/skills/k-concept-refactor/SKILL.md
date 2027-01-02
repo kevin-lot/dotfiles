@@ -26,13 +26,13 @@ widget has all of it, and the two copies go away.
 - The good result is one new file that is easy to read, and deletions in the other files. Many small
   changes in many files are a sign that the concept is wrong.
 - Do not change the behaviour of the app. When you find a bug, tell the user: its fix is apart.
-- Follow the CLAUDE.md of the project: conventions, tests, checks, decision records.
+- Follow the CLAUDE.md of the project: conventions, tests, checks, design docs.
 
 ## Phase 1: the analysis
 
 Do not change the code in this phase.
 
-1. Read the CLAUDE.md, the roadmap and the design docs of the project. A recorded decision can
+1. Read the CLAUDE.md, the roadmap and the design docs of the project. `design/architecture/` can
    explain why two things are apart.
 2. List the gestures and the objects of the app, in the full project and its tests. Examples:
    copy, confirm, drag, wait for data, report a result, fill a form, simulate a click in a test.
@@ -61,7 +61,8 @@ Do these steps for each concept, in the order of the list.
    place that is left, in the comments and the docs too.
 4. **Proof:** the same tests pass on the new code, and the checks of the project pass. If a test had
    to change, say which one and why.
-5. **Docs:** write a decision record if the project has them, and mark the item in the list.
+5. **Docs:** rewrite the file of the subject in `design/architecture/` as the code is now, if the
+   project has this folder. Then remove the item from the list.
 6. **Pull request:** one for each concept, in the way of the project. Commit, push and merge only
    with the yes of the user.
 
